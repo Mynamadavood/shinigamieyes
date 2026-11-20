@@ -43,6 +43,14 @@ Not in this phase: emergency incidents and the pre-empting banner (Phase 5), pla
 - **D-17:** David has **neither the EPA Victoria key nor the OpenElectricity key yet.** Build both against recorded or schema-derived fixtures with **keyless fallbacks live now**: Open-Meteo air quality for air, AEMO's public NEM summary (or OpenNEM web data) for grid price and mix. Design so the real EPA and OpenElectricity sources switch on when the keys arrive (same pattern as PTV-first, GTFS-R later). Keys go only in `/etc/shinigami/.env`, added by David himself.
 - **D-18:** **Pollen = official thunderstorm asthma warnings only**, from the public VicEmergency feed. No daily pollen count, no scraping.
 
+### Decided after research (2026-11-20)
+- **D-19:** Thunderstorm asthma: today's district forecast of **Severe = red chip**; Moderate shows only in the full conditions list; Minor shows nothing. An issued asthma warning incident (if detected) is also red.
+- **D-20:** Air quality chip appears **from Poor** (EPA bands); Fair is list-only; red from Very Poor. Air is modelled (Open-Meteo CAMS) until the EPA key arrives, and says so.
+- **D-21:** The **Conditions** toggle family covers chips, weather, rain rows, grid and water. Radar keeps its own switch.
+- **D-22:** Grid **price and its interval countdown always come from AEMO nemweb** (keyless, official; NEM time is fixed UTC+10). **Fuel mix from OpenElectricity keyless** while it answers, falling back to nemweb's partial mix (demand, wind, solar, rooftop). AEMO's ELEC_NEM_SUMMARY is not used (Cloudflare 403).
+- **D-23:** Melbourne Water (CTX-05): the first water task probes `api.melbournewater.com.au/water-storage` from the CT. If it is unusable, water storage is a fail-soft drawer row that links out, and the phase does not block on it.
+- **D-24:** Cell-centre precision for weather, air and fire district at saved places is acceptable (same as sun/UV); Home follows the existing rules. Only the slot-1 strip row gets red row styling; the chip row shows every red chip. Grid price rows must never trigger the generic under-15-min red countdown or take corner readouts.
+
 ### Carried forward (still binding)
 - Everything shown has a name and a countdown; countdown format (zero-padded), expiry pulse and stale dimming as in Phase 1.
 - Blood red is scarce; the world is desaturated blue and white.
