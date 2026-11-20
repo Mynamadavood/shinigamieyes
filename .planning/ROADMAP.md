@@ -206,7 +206,49 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans**: TBD
+**Plans:** 16 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 04-01-PLAN.md — Weather slice (server): Open-Meteo weather provider, current reading + approx rain item (wave 1)
+- [ ] 04-02-PLAN.md — Weather slice (web): weather readout, `~` rain rows, info_only/approx never red, 5-min visible refetch (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 04-03-PLAN.md — Conditions slice (server): VicEmergency fire danger + thunderstorm asthma per district, UV severity (wave 2)
+- [ ] 04-04-PLAN.md — Conditions slice (web): chip row from server severities (wave 2)
+- [ ] 04-07-PLAN.md — Ranking slice (logic): rankStrip, condition/grid/water row shaping, corner exclusions (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 04-05-PLAN.md — Conditions sheet opened from chips and weather readout (wave 3)
+- [ ] 04-06-PLAN.md — Air quality slice: Open-Meteo CAMS -> EPA bands, EPA key seam, health (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 04-08-PLAN.md — Grid slice: nemweb price/demand/rooftop, OpenElectricity mix with fallback, OE key seam (wave 4)
+- [ ] 04-09-PLAN.md — Ranking slice (render): 3-row strip in the peeked drawer, divider, slot-1 red, info/link rows (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 04-10-PLAN.md — Radar slice (server): BOM IDR023 frames, blue/white palette rewrite, same-origin route, calibration image (wave 5)
+- [ ] 04-11-PLAN.md — Radar slice (web): MapLibre image overlay, freshness, stamp, #radarcal (wave 5)
+- [ ] 04-13-PLAN.md — Toggles slice (logic): per-family toggles, persisted, after stripExactLayers, red exempt (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 04-12-PLAN.md — Water slice: CT probe checkpoint, then provider or fail-soft link-out (wave 6)
+- [ ] 04-14-PLAN.md — Toggles slice (UI): layers button and sheet (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 04-15-PLAN.md — verify.sh env checks (gq only), no-grep-q test, privacy tests, .env.example key entries (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 04-16-PLAN.md — Push checkpoint, deploy over ssh shinigami, verify, device UAT incl. radar calibration (wave 8)
+
 **UI hint**: yes
 
 ### Phase 5: Hazards, Sky and Bay
