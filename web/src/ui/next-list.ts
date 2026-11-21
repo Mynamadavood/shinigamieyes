@@ -140,6 +140,13 @@ export class NextList {
       const leave = vm.leaveText.startsWith("leave in") ? vm.leaveText.split(" · ")[0] : vm.leaveText.toLowerCase();
       return `${vm.name}, departs in ${vm.countdownText}, ${vm.live ? "live" : "scheduled"}, ${leave}`;
     }
+    if (vm.item.detail?.approx === true) {
+      const kind = vm.item.detail.kind;
+      if (kind === "raining") return "Raining now, no end in the next 4 hours";
+      const m = /^~(?:(\d+)h )?(\d+)\s?m(?:in)?$/.exec(vm.countdownText);
+      const spoken = m ? `${m[1] ? `${m[1]} ${m[1] === "1" ? "hour" : "hours"} ` : ""}${Number(m[2])} minutes` : vm.countdownText;
+      return kind === "rain_end" ? `Rain ends in about ${spoken}` : `Rain expected in about ${spoken}`;
+    }
     const base = vm.endRow ? `${vm.name}, ends in ${vm.countdownText}` : `${vm.name}, ${vm.countdownText}, ${vm.ageTag}`;
     return base;
   }

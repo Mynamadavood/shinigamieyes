@@ -251,3 +251,16 @@ describe("NextList disruption warnings", () => {
     expect(taps.map((t) => t.id)).toEqual(["transit-end:5"]);
   });
 });
+
+describe("NextList approx rain aria", () => {
+  it.each([
+    ["rain_start", "~30 min", "Rain expected in about 30 minutes"],
+    ["rain_end", "~45 min", "Rain ends in about 45 minutes"],
+    ["raining", "now", "Raining now, no end in the next 4 hours"],
+    ["rain_start", "~1h 15m", "Rain expected in about 1 hour 15 minutes"],
+  ])("%s %s", (kind, text, label) => {
+    const item = { detail: { kind, approx: true } } as unknown as Item;
+    list.update([vm({ id: "weather:rain", countdownText: text, item })], NOW);
+    expect(host.querySelector(".row")?.getAttribute("aria-label")).toBe(label);
+  });
+});

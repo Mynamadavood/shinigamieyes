@@ -1,4 +1,4 @@
-import { fmtCountdown } from "./format";
+import { fmtApprox, fmtCountdown } from "./format";
 import { ageTag, isStale } from "./freshness";
 import type { Item, Layer, Profile } from "./types";
 
@@ -36,8 +36,15 @@ export const MAX_DEP_ROWS = 6;
 export const MAX_END_ROWS = 2;
 export const END_WINDOW_MS = 86_400_000;
 
-function kindTag(layer: string): string {
+const RAIN_TAGS: Record<string, string> = {
+  rain_start: "rain · forecast, approx",
+  rain_end: "rain · raining now · approx",
+  raining: "rain · no end in the next 4 h",
+};
+
+function kindTag(layer: string, detail?: Record<string, unknown> | null): string {
   if (layer === "uv_now" || layer === "uv_window") return "uv";
+  if (layer === "weather") return RAIN_TAGS[String(detail?.kind)] ?? "rain";
   return layer;
 }
 
@@ -49,7 +56,7 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
     if (layer.id.startsWith("transit_")) continue; // transitRows() owns these
     for (const item of layer.items) {
       if (item.geom) continue; // positioned items live on the map (D-14)
-      if (item.detail && item.detail.summary === true) continue;
+      if (item.detail && (item.detail.summary === true || item.detail.readout === true || item.detail.overlay === true)) continue;
       if (item.target_ts !== null && item.target_ts * 1000 <= nowMs) continue;
       const key = `${item.layer}|${item.group}`;
       const cur = best.get(key);
@@ -63,18 +70,21 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
     const stale = isStale(item, status.get(key) ?? "fresh", nowMs);
     const targetMs = item.target_ts === null ? null : item.target_ts * 1000;
     const disp = item.detail && typeof item.detail.display === "string" ? item.detail.display : null;
+    const approx = item.detail?.approx === true;
+    const noUrgent = approx || item.detail?.info_only === true; // D-08, D-24: never the generic red
+    const countdown = (): string => (approx ? fmtApprox : fmtCountdown)(((targetMs as number) - nowMs) / 1000);
     return {
       id: item.id,
       name: item.name,
-      kindTag: kindTag(item.layer),
-      countdownText: targetMs === null ? (disp ?? "") : fmtCountdown((targetMs - nowMs) / 1000),
+      kindTag: kindTag(item.layer, item.detail),
+      countdownText: targetMs === null ? (disp ?? "") : countdown(),
       targetMs,
       display: disp,
       isFirst: false,
       item,
       ageTag: ageTag(item, nowMs),
       stale,
-      urgent: !stale && targetMs !== null && targetMs - nowMs > 0 && targetMs - nowMs < URGENT_MS,
+      urgent: !noUrgent && !stale && targetMs !== null && targetMs - nowMs > 0 && targetMs - nowMs < URGENT_MS,
       redCountdown: false,
     };
   });

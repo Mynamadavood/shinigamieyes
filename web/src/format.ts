@@ -9,3 +9,10 @@ export function fmtCountdown(sec: number): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
   return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
 }
+
+/** Honest approximate countdown for forecast rows: rounded to 5 min, never seconds (D-01). */
+export function fmtApprox(sec: number): string {
+  const m = Math.max(5, Math.round((Number.isFinite(sec) ? sec : 0) / 300) * 5);
+  if (m < 60) return `~${m} min`;
+  return `~${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
+}

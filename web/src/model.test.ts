@@ -282,3 +282,51 @@ describe("disruption warnings and end rows", () => {
     expect(selectVisible(p, NOW).filter((r) => r.id.startsWith("dis:"))).toEqual([]);
   });
 });
+
+describe("env row guards (04-02)", () => {
+  const wx = (id: string, detail: Record<string, unknown>, target: number | null, name = id): Item =>
+    item({ id, layer: "weather", group: id, name, detail, target_ts: target });
+  const wprof = (items: Item[]): Profile => {
+    const p = prof(items.filter((i) => i.layer === "sun"));
+    p.layers["weather"] = { id: "weather", status: "fresh", rev: 1, as_of: 0, attribution: "", items: items.filter((i) => i.layer === "weather") };
+    return p;
+  };
+
+  it("rain_start row: approx text, tag, never urgent or red", () => {
+    const p = wprof([wx("weather:rain", { kind: "rain_start", approx: true }, NOW / 1000 + 31 * 60, "Rain starts")]);
+    const [r] = selectVisible(p, NOW);
+    expect(r.countdownText).toBe("~30 min");
+    expect(r.kindTag).toBe("rain · forecast, approx");
+    expect(r.urgent).toBe(false);
+    expect(r.redCountdown).toBe(false);
+    const soon = wprof([wx("weather:rain", { kind: "rain_start", approx: true }, NOW / 1000 + 600, "Rain starts")]);
+    expect(selectVisible(soon, NOW)[0].redCountdown).toBe(false);
+  });
+
+  it("rain_end and raining rows", () => {
+    const end = wprof([wx("weather:rain", { kind: "rain_end", approx: true }, NOW / 1000 + 45 * 60)]);
+    expect(selectVisible(end, NOW)[0].kindTag).toBe("rain · raining now · approx");
+    const now = wprof([wx("weather:rain", { kind: "raining", approx: true, display: "now" }, null)]);
+    const [r] = selectVisible(now, NOW);
+    expect(r.countdownText).toBe("now");
+    expect(r.kindTag).toBe("rain · no end in the next 4 h");
+  });
+
+  it("readout and overlay items produce no row", () => {
+    const p = wprof([
+      wx("weather:now", { readout: true, temp_c: 18 }, null),
+      wx("weather:ov", { overlay: true }, NOW / 1000 + 60),
+    ]);
+    expect(selectVisible(p, NOW)).toEqual([]);
+  });
+
+  it("info_only is never urgent; sun row keeps the red", () => {
+    const p = wprof([
+      wx("grid:x", { info_only: true }, NOW / 1000 + 180),
+      item({ id: "sun1", group: "s", target_ts: NOW / 1000 + 600 }),
+    ]);
+    const rows = selectVisible(p, NOW);
+    expect(rows.find((r) => r.id === "grid:x")).toMatchObject({ urgent: false, redCountdown: false });
+    expect(rows.find((r) => r.id === "sun1")?.redCountdown).toBe(true);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtCountdown } from "./format";
+import { fmtApprox, fmtCountdown } from "./format";
 
 describe("fmtCountdown", () => {
   it.each([
@@ -16,5 +16,17 @@ describe("fmtCountdown", () => {
     [59.9, "00:59"],
   ])("%s -> %s", (sec, out) => {
     expect(fmtCountdown(sec)).toBe(out);
+  });
+});
+
+describe("fmtApprox", () => {
+  it.each([
+    [0, "~5 min"],
+    [29 * 60, "~30 min"],
+    [61 * 60, "~1h 00m"],
+    [75 * 60, "~1h 15m"],
+    [3 * 3600 + 2 * 60, "~3h 00m"],
+  ])("%s -> %s", (sec, out) => {
+    expect(fmtApprox(sec)).toBe(out);
   });
 });
