@@ -73,7 +73,8 @@ async def test_cold_cell_pending_and_requests_fetch(client, fake_runtime, monkey
     assert layers["uv_now"]["status"] == "pending"
     assert layers["uv_window"]["status"] == "pending"
     assert ("uv_window", snap_cell(-37.8136, 144.9631)) in fake_runtime.requests
-    assert all(pid == "uv_window" for pid, _ in fake_runtime.requests)
+    assert ("weather", snap_cell(-37.8136, 144.9631)) in fake_runtime.requests
+    assert all(pid in ("uv_window", "weather") for pid, _ in fake_runtime.requests)
     durations.sort()
     assert durations[int(len(durations) * 0.95) - 1] <= 0.050
 
