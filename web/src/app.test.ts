@@ -15,7 +15,7 @@ vi.mock("idb-keyval", () => ({
 
 import { get as idbGet } from "idb-keyval";
 import { loadCachedProfile, saveProfile } from "./store";
-import { IDB_TIMEOUT_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers } from "./app";
+import { IDB_TIMEOUT_MS, REFETCH_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers } from "./app";
 
 type SunItem = ReturnType<typeof sunItem>;
 const sunItem = (id: string, ts: number) => ({
@@ -507,5 +507,44 @@ describe("disruption readout, sheet and PTV attribution (03-15)", () => {
     expect(collapse).toHaveBeenCalledTimes(1);
     expect(disBackdrop().hidden).toBe(false);
     collapse.mockRestore();
+  });
+});
+
+describe("5-minute visible refetch (04-02, Pitfall 4)", () => {
+  const count = (f: typeof fetch) => vi.mocked(f).mock.calls.filter((c) => isProfile(c[0])).length;
+  const mk = () => vi.fn(async (u: string) => (isProfile(u) ? json(profile([])) : json([]))) as unknown as typeof fetch;
+
+  // other timers (stream watchdog) also refetch, so grab the interval callback and call it directly
+  async function tick() {
+    const f = mk();
+    const spy = vi.spyOn(globalThis, "setInterval");
+    await bootApp(f);
+    await vi.advanceTimersByTimeAsync(50);
+    const call = spy.mock.calls.find((c) => c[1] === REFETCH_MS);
+    spy.mockRestore();
+    expect(call).toBeDefined();
+    const before = count(f);
+    (call![0] as () => void)();
+    await vi.advanceTimersByTimeAsync(10);
+    return count(f) - before;
+  }
+
+  it("refetches on the REFETCH_MS interval while visible", async () => {
+    expect(await tick()).toBe(1);
+  });
+
+  it("does nothing while the document is hidden", async () => {
+    const f = mk();
+    const spy = vi.spyOn(globalThis, "setInterval");
+    await bootApp(f);
+    await vi.advanceTimersByTimeAsync(50);
+    const call = spy.mock.calls.find((c) => c[1] === REFETCH_MS);
+    spy.mockRestore();
+    const before = count(f);
+    const hid = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    (call![0] as () => void)();
+    await vi.advanceTimersByTimeAsync(10);
+    hid.mockRestore();
+    expect(count(f)).toBe(before);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RowVM } from "../model";
 import type { Profile } from "../types";
-import { Readouts, cameraCountText, cornerRows, disruptionReadout } from "./readouts";
+import { Readouts, cameraCountText, cornerRows, disruptionReadout, weatherReadout } from "./readouts";
 
 function row(id: string, targetMs: number | null, extra: Partial<RowVM> = {}): RowVM {
   return {
@@ -114,8 +114,8 @@ describe("disruption readout", () => {
     const ro = new Readouts(l, r, { onDisruptionsTap: tap });
     ro.update([], prof([di(0, 1), di(0, 2)]), 0);
     const b = r.querySelector("button.readout.readout-disruptions") as HTMLButtonElement;
-    expect(r.children[0]).toBe(r.querySelector(".readout-cameras"));
-    expect(r.children[1]).toBe(b);
+    expect(r.children[1]).toBe(r.querySelector(".readout-cameras"));
+    expect(r.children[2]).toBe(b);
     expect(b.hidden).toBe(false);
     expect(b.querySelector(".count-num")?.textContent).toBe("2");
     expect(b.getAttribute("aria-label")).toBe("2 disruptions on your routes, show list");
@@ -129,5 +129,67 @@ describe("disruption readout", () => {
     expect(b.hidden).toBe(true);
     ro.update([], null, 3);
     expect(b.hidden).toBe(true);
+  });
+});
+
+describe("weatherReadout (04-02)", () => {
+  const NOWMS = 1_000_000;
+  const wx = (detail: Record<string, unknown>, status = "fresh", fetched = NOWMS / 1000): Profile =>
+    ({
+      server_time: 0, rev: 1, location: { source: "default", lat: null, lon: null },
+      layers: {
+        weather: {
+          id: "weather", status, rev: 1, as_of: 0, attribution: "",
+          items: Object.keys(detail).length
+            ? [{ id: "weather:now", layer: "weather", group: "now", name: "Weather", verb: "", target_ts: null, kind: "environment",
+                severity: 0, detail: { readout: true, ...detail }, geom: null, fetched_at: fetched, stale_after_s: 1800, computed: false }]
+            : [],
+        },
+      },
+    }) as unknown as Profile;
+  const base = { temp_c: 18.2, feels_c: 16.1, cond: "cloudy", gust_kmh: 22, wind_strong: false };
+
+  it("fresh", () => {
+    const w = weatherReadout(wx(base), NOWMS);
+    expect(w).toMatchObject({ visible: true, line1: "18\u00b0 cloudy", line2: "feels 16\u00b0", line3: null, stale: false });
+    expect(w.label).toBe("Weather 18 degrees, cloudy, feels like 16. Show all conditions");
+  });
+  it("strong gusts", () => {
+    const w = weatherReadout(wx({ ...base, gust_kmh: 52, wind_strong: true }), NOWMS);
+    expect(w.line3).toBe("gusts 52 km/h");
+    expect(w.label).toContain(", gusts 52 kilometres an hour");
+  });
+  it("null cond and negative temp", () => {
+    expect(weatherReadout(wx({ ...base, cond: null }), NOWMS).line1).toBe("18\u00b0");
+    expect(weatherReadout(wx({ ...base, temp_c: -2.4 }), NOWMS).line1.startsWith("\u22122\u00b0")).toBe(true);
+  });
+  it("loading, unavailable, stale, absent", () => {
+    expect(weatherReadout(wx({}, "pending"), NOWMS)).toMatchObject({ line1: "Weather", line2: "loading" });
+    expect(weatherReadout(wx({}, "error"), NOWMS)).toMatchObject({ line1: "Weather", line2: "unavailable" });
+    const s = weatherReadout(wx(base, "stale", NOWMS / 1000 - 1500), NOWMS);
+    expect(s.stale).toBe(true);
+    expect(s.line2).toBe("feels 16\u00b0 \u00b7 25m old");
+    expect(weatherReadout(prof0(), NOWMS).visible).toBe(false);
+  });
+  function prof0(): Profile {
+    return { server_time: 0, rev: 1, location: { source: "default", lat: null, lon: null }, layers: {} } as unknown as Profile;
+  }
+
+  it("is first child of the right column, taps through, hides without layer", () => {
+    const l = document.createElement("div");
+    const r = document.createElement("div");
+    const onWeatherTap = vi.fn();
+    const ro = new Readouts(l, r, { onWeatherTap });
+    ro.update([], wx(base), NOWMS);
+    const btn = r.firstElementChild as HTMLButtonElement;
+    expect(btn.classList.contains("readout-weather")).toBe(true);
+    expect(btn.hidden).toBe(false);
+    expect(ro.weatherEl).toBe(btn);
+    expect(btn.querySelector(".rw-1")?.textContent).toBe("18\u00b0 cloudy");
+    expect(btn.classList.contains("urgent")).toBe(false);
+    btn.click();
+    expect(onWeatherTap).toHaveBeenCalledOnce();
+    ro.update([], prof0(), NOWMS);
+    expect(btn.hidden).toBe(true);
   });
 });

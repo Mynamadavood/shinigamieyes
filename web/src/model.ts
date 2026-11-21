@@ -37,9 +37,9 @@ export const MAX_END_ROWS = 2;
 export const END_WINDOW_MS = 86_400_000;
 
 const RAIN_TAGS: Record<string, string> = {
-  rain_start: "rain · forecast, approx",
-  rain_end: "rain · raining now · approx",
-  raining: "rain · no end in the next 4 h",
+  rain_start: "rain Â· forecast, approx",
+  rain_end: "rain Â· raining now Â· approx",
+  raining: "rain Â· no end in the next 4 h",
 };
 
 function kindTag(layer: string, detail?: Record<string, unknown> | null): string {

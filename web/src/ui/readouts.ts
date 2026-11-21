@@ -1,4 +1,5 @@
 import type { RowVM } from "../model";
+import { ageTag, isStale } from "../freshness";
 import type { Profile } from "../types";
 import { disruptionItems } from "./disruption-sheet";
 
@@ -46,6 +47,48 @@ export function disruptionReadout(profile: Profile | null): {
   };
 }
 
+export interface WeatherReadout {
+  visible: boolean;
+  line1: string;
+  line2: string;
+  line3: string | null;
+  stale: boolean;
+  label: string;
+}
+
+const deg = (n: number): string => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n))}°`;
+const numOr = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** Current weather as three short lines; numbers formatted here, condition word from the server's closed table (D-04). */
+export function weatherReadout(profile: Profile | null, nowMs: number): WeatherReadout {
+  const layer = profile?.layers["weather"];
+  if (!layer) return { visible: false, line1: "", line2: "", line3: null, stale: false, label: "" };
+  const now = layer.items.find((i) => i.detail?.["readout"] === true);
+  const temp = numOr(now?.detail?.["temp_c"]);
+  if (!now || temp === null) {
+    const line2 = layer.status === "error" ? "unavailable" : "loading";
+    return { visible: true, line1: "Weather", line2, line3: null, stale: false, label: `Weather ${line2}. Show all conditions` };
+  }
+  const d = now.detail as Record<string, unknown>;
+  const cond = typeof d["cond"] === "string" && d["cond"] ? (d["cond"] as string) : null;
+  const feels = numOr(d["feels_c"]);
+  const gust = numOr(d["gust_kmh"]);
+  const stale = isStale(now, layer.status, nowMs);
+  const feelsText = feels === null ? "" : `feels ${deg(feels)}`;
+  const line2 = stale ? [feelsText, ageTag(now, nowMs)].filter(Boolean).join(" · ") : feelsText;
+  const showGust = d["wind_strong"] === true && gust !== null;
+  const spoken = [`Weather ${Math.round(temp)} degrees`, cond, feels === null ? null : `feels like ${Math.round(feels)}`];
+  const label = `${spoken.filter(Boolean).join(", ")}${showGust ? `, gusts ${Math.round(gust)} kilometres an hour` : ""}. Show all conditions`;
+  return {
+    visible: true,
+    line1: cond ? `${deg(temp)} ${cond}` : deg(temp),
+    line2,
+    line3: showGust ? `gusts ${Math.round(gust)} km/h` : null,
+    stale,
+    label,
+  };
+}
+
 interface ReadoutEls {
   root: HTMLElement;
   name: HTMLElement;
@@ -61,12 +104,14 @@ export class Readouts {
   private disRoot: HTMLButtonElement | null = null;
   private disNum: HTMLElement | null = null;
   private disRest: HTMLElement | null = null;
+  private wxRoot: HTMLButtonElement | null = null;
+  private wxLines: HTMLElement[] = [];
 
   constructor(
     private left: HTMLElement,
     // right column is filled by the camera count readout (02-07)
     readonly right: HTMLElement,
-    private opts: { onDisruptionsTap?(): void } = {},
+    private opts: { onDisruptionsTap?(): void; onWeatherTap?(): void } = {},
   ) {}
 
   /** The disruption readout button, once built (the sheet returns focus to it). */
@@ -74,7 +119,13 @@ export class Readouts {
     return this.disRoot;
   }
 
+  /** The weather readout button, once built (the conditions sheet returns focus to it). */
+  get weatherEl(): HTMLElement | null {
+    return this.wxRoot;
+  }
+
   update(rows: RowVM[], profile: Profile | null, now: number): void {
+    this.updateWeather(profile, now);
     this.updateCameras(profile);
     this.updateDisruptions(profile);
     const want = cornerRows(rows);
@@ -111,6 +162,33 @@ export class Readouts {
       const e = this.els.get(r.id) as ReadoutEls;
       if (this.left.children[i] !== e.root) this.left.insertBefore(e.root, this.left.children[i] ?? null);
     });
+  }
+
+  private updateWeather(profile: Profile | null, now: number): void {
+    if (!this.wxRoot) {
+      const root = document.createElement("button");
+      root.type = "button";
+      root.className = "readout readout-weather";
+      root.hidden = true;
+      this.wxLines = ["rw-1", "rw-2", "rw-3"].map((c) => {
+        const span = document.createElement("span");
+        span.className = c;
+        return span;
+      });
+      root.append(...this.wxLines);
+      root.addEventListener("click", () => this.opts.onWeatherTap?.());
+      this.right.prepend(root);
+      this.wxRoot = root;
+    }
+    const w = weatherReadout(profile, now);
+    this.wxRoot.hidden = !w.visible;
+    if (!w.visible) return;
+    this.wxRoot.classList.toggle("stale", w.stale);
+    [w.line1, w.line2, w.line3 ?? ""].forEach((t, i) => {
+      if (this.wxLines[i].textContent !== t) this.wxLines[i].textContent = t;
+      this.wxLines[i].hidden = t === "";
+    });
+    if (this.wxRoot.getAttribute("aria-label") !== w.label) this.wxRoot.setAttribute("aria-label", w.label);
   }
 
   private updateCameras(profile: Profile | null): void {

@@ -41,6 +41,7 @@ export interface AppHandle {
   setLocationParams(params: URLSearchParams | null): void;
 }
 
+export const REFETCH_MS = 300_000;
 export const IDB_TIMEOUT_MS = 300;
 const SAVE_DEBOUNCE_MS = 1000;
 const PREVIOUS_LOCATION_M = 500;
@@ -160,6 +161,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const list = new NextList(slots.listHost, { onRowTap: (row) => onRowTap(row) });
   const readouts = new Readouts(slots.readoutsLeft, slots.readoutsRight, {
     onDisruptionsTap: () => openDisruptions(),
+    onWeatherTap: () => {}, // 04-05 binds the conditions sheet
   });
   const conn = createConnectivity();
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
@@ -433,6 +435,10 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("pageshow", resume);
   window.addEventListener("online", resume);
+  // rain and weather must not freeze while the app stays open (Pitfall 4)
+  setInterval(() => {
+    if (!document.hidden) void refetch();
+  }, REFETCH_MS);
 
   return handle;
 }

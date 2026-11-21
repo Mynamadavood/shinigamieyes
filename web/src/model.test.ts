@@ -296,7 +296,7 @@ describe("env row guards (04-02)", () => {
     const p = wprof([wx("weather:rain", { kind: "rain_start", approx: true }, NOW / 1000 + 31 * 60, "Rain starts")]);
     const [r] = selectVisible(p, NOW);
     expect(r.countdownText).toBe("~30 min");
-    expect(r.kindTag).toBe("rain · forecast, approx");
+    expect(r.kindTag).toBe("rain Â· forecast, approx");
     expect(r.urgent).toBe(false);
     expect(r.redCountdown).toBe(false);
     const soon = wprof([wx("weather:rain", { kind: "rain_start", approx: true }, NOW / 1000 + 600, "Rain starts")]);
@@ -305,11 +305,11 @@ describe("env row guards (04-02)", () => {
 
   it("rain_end and raining rows", () => {
     const end = wprof([wx("weather:rain", { kind: "rain_end", approx: true }, NOW / 1000 + 45 * 60)]);
-    expect(selectVisible(end, NOW)[0].kindTag).toBe("rain · raining now · approx");
+    expect(selectVisible(end, NOW)[0].kindTag).toBe("rain Â· raining now Â· approx");
     const now = wprof([wx("weather:rain", { kind: "raining", approx: true, display: "now" }, null)]);
     const [r] = selectVisible(now, NOW);
     expect(r.countdownText).toBe("now");
-    expect(r.kindTag).toBe("rain · no end in the next 4 h");
+    expect(r.kindTag).toBe("rain Â· no end in the next 4 h");
   });
 
   it("readout and overlay items produce no row", () => {
