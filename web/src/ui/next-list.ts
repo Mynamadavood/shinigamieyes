@@ -1,4 +1,5 @@
 import type { RowVM } from "../model";
+import { STRIP_SLOTS } from "../rank";
 
 interface RowEls {
   root: HTMLElement;
@@ -13,6 +14,9 @@ interface RowEls {
   leaveVal: HTMLElement;
   chip: HTMLElement;
   warn: SVGSVGElement | null;
+  isLink: boolean;
+  bandEl: HTMLElement | null;
+  bandSev: number;
   vm: RowVM | null;
   labelMinute: number;
   targetMs: number | null;
@@ -28,6 +32,8 @@ export type ListState = "loading" | "empty" | "no-data-offline" | "ready";
 
 const EXPIRE_MS = 1200;
 const EXPIRE_REDUCED_MS = 300;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const LINK_LABEL = "Water storage unavailable here. Open Melbourne Water in Safari";
 
 function reducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,15 +43,20 @@ export class NextList {
   private rows = new Map<string, RowEls>();
   private stateEl: HTMLElement | null = null;
   private lastState: ListState | null = null;
+  private divider: HTMLElement | null = null;
 
   constructor(private host: HTMLElement, private opts: { onRowTap?(row: RowVM): void } = {}) {
     host.setAttribute("role", "list");
   }
 
-  private create(): RowEls {
-    const root = document.createElement("div");
+  private create(link = false): RowEls {
+    const root = document.createElement(link ? "a" : "div");
     root.className = "row entering";
-    root.setAttribute("role", "listitem");
+    if (link) {
+      root.setAttribute("target", "_blank");
+      root.setAttribute("rel", "noopener noreferrer");
+      root.setAttribute("aria-label", LINK_LABEL);
+    } else root.setAttribute("role", "listitem");
     const l1 = document.createElement("div");
     l1.className = "row-line";
     const l2 = document.createElement("div");
@@ -64,7 +75,7 @@ export class NextList {
     l1.append(name, count);
     l2.append(kind, leave, fresh);
     root.append(l1, l2);
-    const els: RowEls = { root, name, count, kind, fresh, live, note, leave, leaveWords, leaveVal, chip, warn: null, vm: null, labelMinute: -1, targetMs: null };
+    const els: RowEls = { root, name, count, kind, fresh, live, note, leave, leaveWords, leaveVal, chip, warn: null, isLink: link, bandEl: null, bandSev: 0, vm: null, labelMinute: -1, targetMs: null };
     const tap = (): void => {
       const vm = els.vm;
       if (vm && vm.transit && !vm.none && (vm.stopId != null || vm.endRow === true) && this.opts.onRowTap) this.opts.onRowTap(vm);
@@ -89,6 +100,7 @@ export class NextList {
   private clearRows(): void {
     for (const r of this.rows.values()) r.root.remove();
     this.rows.clear();
+    this.divider?.remove();
   }
 
   private block(heading: string, body: string): void {
@@ -147,6 +159,7 @@ export class NextList {
       const spoken = m ? `${m[1] ? `${m[1]} ${m[1] === "1" ? "hour" : "hours"} ` : ""}${Number(m[2])} minutes` : vm.countdownText;
       return kind === "rain_end" ? `Rain ends in about ${spoken}` : `Rain expected in about ${spoken}`;
     }
+    if (vm.band) return `${vm.name}, ${vm.band}, ${vm.countdownText}`;
     const base = vm.endRow ? `${vm.name}, ends in ${vm.countdownText}` : `${vm.name}, ${vm.countdownText}, ${vm.ageTag}`;
     return base;
   }
@@ -209,10 +222,61 @@ export class NextList {
     if (r.fresh.textContent !== fresh) r.fresh.textContent = fresh;
   }
 
+  private updateKind(r: RowEls, vm: RowVM): void {
+    const band = vm.band ?? "";
+    if (r.kind.textContent !== band + vm.kindTag) {
+      r.kind.textContent = vm.kindTag;
+      r.bandEl = null;
+    }
+    const sev = vm.sev === 3 ? 3 : 1;
+    if (r.bandEl && r.bandSev !== sev) {
+      r.bandEl.remove();
+      r.bandEl = null;
+    }
+    if (!band) {
+      r.bandEl?.remove();
+      r.bandEl = null;
+      return;
+    }
+    if (!r.bandEl) {
+      const chip = span(`band s${sev}`);
+      if (sev === 3) {
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("class", "dis-glyph");
+        const use = document.createElementNS(SVG_NS, "use");
+        use.setAttribute("href", "/icons.svg#warn");
+        svg.append(use);
+        chip.append(svg);
+      }
+      chip.append(document.createTextNode(band));
+      r.bandEl = chip;
+      r.bandSev = sev;
+    }
+    if (r.kind.firstChild !== r.bandEl) r.kind.prepend(r.bandEl);
+  }
+
   private expire(r: RowEls): void {
     r.root.classList.add("expiring");
     const ms = reducedMotion() ? EXPIRE_REDUCED_MS : EXPIRE_MS;
     setTimeout(() => r.root.remove(), ms);
+  }
+
+  private placeDivider(rows: RowVM[]): void {
+    const third = rows.length > STRIP_SLOTS ? this.rows.get(rows[STRIP_SLOTS - 1].id) : undefined;
+    if (!third) {
+      this.divider?.remove();
+      return;
+    }
+    if (!this.divider) {
+      const d = document.createElement("div");
+      d.className = "strip-end";
+      d.setAttribute("role", "separator");
+      this.divider = d;
+    }
+    const text = `everything else · ${rows.length - STRIP_SLOTS}`;
+    if (this.divider.textContent !== text) this.divider.textContent = text;
+    if (third.root.nextElementSibling !== this.divider) third.root.after(this.divider);
   }
 
   update(rows: RowVM[], nowMs: number): void {
@@ -226,8 +290,15 @@ export class NextList {
     for (const vm of rows) {
       seen.add(vm.id);
       let r = this.rows.get(vm.id);
+      const wantLink = vm.link !== undefined;
+      if (r && r.isLink !== wantLink) {
+        if (cursor === r.root) cursor = cursor.nextElementSibling;
+        r.root.remove();
+        this.rows.delete(vm.id);
+        r = undefined;
+      }
       if (!r) {
-        r = this.create();
+        r = this.create(wantLink);
         this.rows.set(vm.id, r);
       }
       r.targetMs = vm.targetMs;
@@ -238,11 +309,12 @@ export class NextList {
       if (departure) {
         this.updateDeparture(r, vm);
       } else {
-        if (r.kind.textContent !== vm.kindTag) r.kind.textContent = vm.kindTag;
+        this.updateKind(r, vm);
         if (r.fresh.textContent !== vm.ageTag) r.fresh.textContent = vm.ageTag;
         r.leave.hidden = true;
       }
       this.updateWarn(r, vm);
+      if (vm.link !== undefined) r.root.setAttribute("href", vm.link);
       const tappable = vm.transit === true && !vm.none && (vm.stopId != null || vm.endRow === true);
       if (tappable && r.root.getAttribute("role") !== "button") {
         r.root.setAttribute("role", "button");
@@ -257,26 +329,31 @@ export class NextList {
       r.root.classList.toggle("first", vm.isFirst);
       r.root.classList.toggle("stale", vm.stale);
       r.root.classList.toggle("urgent", vm.urgent);
-      r.root.classList.toggle("red-countdown", vm.redCountdown);
+      r.root.classList.toggle("red-countdown", vm.redCountdown && vm.infoOnly !== true);
+      r.root.classList.toggle("red-band", vm.redBand === true);
+      r.root.classList.toggle("info", vm.infoOnly === true || wantLink);
+      r.root.classList.toggle("link", wantLink);
       r.root.classList.toggle("transit", vm.transit === true);
       r.root.classList.toggle("end", vm.endRow === true);
       r.root.classList.toggle("none", vm.none === true);
       const labelKey = minute * 4 + (vm.warn ?? 0);
-      if (r.labelMinute !== labelKey) {
+      if (!wantLink && r.labelMinute !== labelKey) {
         r.root.setAttribute("aria-label", this.label(vm) + this.warnSuffix(vm));
         r.labelMinute = labelKey;
       }
-      while (cursor && cursor !== r.root && cursor.classList.contains("expiring")) cursor = cursor.nextElementSibling;
+      while (cursor && cursor !== r.root && (cursor.classList.contains("expiring") || cursor === this.divider)) cursor = cursor.nextElementSibling;
       if (cursor === r.root) {
         cursor = cursor.nextElementSibling;
       } else {
         this.host.insertBefore(r.root, cursor);
       }
     }
+    this.placeDivider(rows);
     for (const [id, r] of this.rows) {
       if (seen.has(id)) continue;
       this.rows.delete(id);
-      if (r.targetMs !== null && r.targetMs <= nowMs) this.expire(r);
+      // info rows hold `--` until replaced; they never pulse or expire (D-23)
+      if (r.targetMs !== null && r.targetMs <= nowMs && r.vm?.infoOnly !== true) this.expire(r);
       else r.root.remove();
     }
   }

@@ -264,3 +264,54 @@ describe("NextList approx rain aria", () => {
     expect(host.querySelector(".row")?.getAttribute("aria-label")).toBe(label);
   });
 });
+
+describe("NextList strip (04-09)", () => {
+  const WATER = "https://www.melbournewater.com.au/water-and-environment/water-management/water-storage-levels";
+  it("divider after slot 3 only when more than 3 rows, and moves with the list", () => {
+    list.update(["a", "b", "c", "d", "e"].map((id) => vm({ id })), NOW);
+    const sep = host.querySelector(".strip-end")!;
+    expect(sep.getAttribute("role")).toBe("separator");
+    expect(sep.textContent).toBe("everything else · 2");
+    expect(sep.previousElementSibling?.textContent).toContain("c");
+    const first = rowEls()[0];
+    list.update(["c", "a", "b", "d", "e"].map((id) => vm({ id })), NOW);
+    expect(rowEls()[1]).toBe(first);
+    expect(host.querySelector(".strip-end")!.previousElementSibling?.textContent).toContain("b");
+    list.update(["a", "b", "c"].map((id) => vm({ id })), NOW);
+    expect(host.querySelector(".strip-end")).toBeNull();
+  });
+  it("red band row: class, chip and aria-label; non-first sev 3 keeps chip only", () => {
+    const item = { severity: 3 } as Item;
+    list.update([
+      vm({ id: "f", name: "Fire danger · Central", kindTag: "fire · today", band: "EXTREME", sev: 3, redBand: true, isFirst: true, redCountdown: true, countdownText: "5h 12m", item }),
+      vm({ id: "g", name: "Air", band: "VERY POOR", sev: 3, item }),
+    ], NOW);
+    const [a, b] = rowEls();
+    expect(a.className).toContain("red-band");
+    expect(a.querySelector(".band.s3")?.textContent).toBe("EXTREME");
+    expect(a.querySelector(".band.s3 svg")).not.toBeNull();
+    expect(a.getAttribute("aria-label")).toBe("Fire danger · Central, EXTREME, 5h 12m");
+    expect(b.classList.contains("red-band")).toBe(false);
+    expect(b.querySelector(".band.s3")).not.toBeNull();
+    list.update([vm({ id: "f", name: "Fire danger · Central", kindTag: "fire · today", band: "EXTREME", sev: 3, item })], NOW);
+    expect(host.querySelectorAll(".band").length).toBe(1);
+  });
+  it("info rows never red-countdown and are held past target without pulsing", () => {
+    list.update([vm({ id: "g", infoOnly: true, redCountdown: true, targetMs: NOW - 5 })], NOW);
+    expect(rowEls()[0].classList.contains("info")).toBe(true);
+    expect(rowEls()[0].classList.contains("red-countdown")).toBe(false);
+    list.update([], NOW + 1000);
+    expect(rowEls()).toHaveLength(0);
+  });
+  it("link row is a.row.info.link and swaps with a plain row", () => {
+    list.update([vm({ id: "w", infoOnly: true, link: WATER })], NOW);
+    const a = host.querySelector("a.row.info.link")!;
+    expect(a.getAttribute("href")).toBe(WATER);
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(a.getAttribute("aria-label")).toBe("Water storage unavailable here. Open Melbourne Water in Safari");
+    list.update([vm({ id: "w", infoOnly: true })], NOW);
+    expect(host.querySelector("a")).toBeNull();
+    expect(host.querySelector("div.row.info")).not.toBeNull();
+  });
+});

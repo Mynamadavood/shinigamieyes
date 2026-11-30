@@ -67,8 +67,8 @@ html, body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-md);
-  padding: var(--s-md);
+  gap: var(--s-sm);
+  padding: var(--s-sm) var(--s-md);
   overflow-y: hidden;
   overscroll-behavior: contain;
 }
@@ -124,6 +124,22 @@ html, body {
 .row[role="button"]:active { background: var(--c-surface); }
 /* urgent: red marker; red countdown text only on the soonest urgent row */
 .row.urgent { border-left-color: var(--c-red); }
+.row.red-band { border-left-color: var(--c-red); }
+.row.red-band .row-count { color: var(--c-red); font-size: var(--fs-display); line-height: var(--lh-display); font-weight: 700; }
+.row.info { border-left-color: var(--c-frame); }
+.row.info .row-count { color: var(--c-text); }
+a.row.link { color: inherit; text-decoration: none; }
+a.row.link:active { background: var(--c-surface); }
+.strip-end {
+  flex: none;
+  height: var(--s-lg);
+  display: flex;
+  align-items: center;
+  border-top: var(--bw) solid var(--c-frame);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  color: var(--c-dim);
+}
 .row.red-countdown .row-count { color: var(--c-red); }
 /* stale: dimmed, keeps counting */
 .row.transit.none { border-left-color: var(--c-frame); }
