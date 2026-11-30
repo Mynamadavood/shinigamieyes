@@ -206,13 +206,13 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans:** 16 plans
+**Plans:** 2/16 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 04-01-PLAN.md — Weather slice (server): Open-Meteo weather provider, current reading + approx rain item (wave 1)
-- [ ] 04-02-PLAN.md — Weather slice (web): weather readout, `~` rain rows, info_only/approx never red, 5-min visible refetch (wave 1)
+- [x] 04-01-PLAN.md — Weather slice (server): Open-Meteo weather provider, current reading + approx rain item (wave 1)
+- [x] 04-02-PLAN.md — Weather slice (web): weather readout, `~` rain rows, info_only/approx never red, 5-min visible refetch (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 0/0 | Not started | - |
+| 4. Environment, Grid/Water and Ranking | 2/16 | In Progress|  |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
