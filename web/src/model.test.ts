@@ -330,3 +330,93 @@ describe("env row guards (04-02)", () => {
     expect(rows.find((r) => r.id === "sun1")?.redCountdown).toBe(true);
   });
 });
+
+describe("selectVisible env rows (04-07)", () => {
+  const S = NOW / 1000;
+  const mk = (layer: string, id: string, extra: Partial<Item>) =>
+    item({ id, layer, group: id, kind: "environment", ...extra });
+  const lprof = (layers: Record<string, { status?: "fresh" | "pending" | "error"; items: Item[] }>): Profile => ({
+    server_time: 0, rev: 1, location: { source: "default", lat: null, lon: null },
+    layers: Object.fromEntries(
+      Object.entries(layers).map(([id, l]) => [id, { id, status: l.status ?? "fresh", rev: 1, as_of: S, attribution: "", items: l.items }]),
+    ),
+  });
+  const one = (layer: string, i: Item, status: "fresh" | "pending" | "error" = "fresh") =>
+    selectVisible(lprof({ [layer]: { status, items: [i] } }), NOW);
+
+  it("sev 0/1 fire, asthma and air are not rows", () => {
+    const p = lprof({
+      vic_conditions: {
+        items: [
+          mk("vic_conditions", "vic:fire", { severity: 1, target_ts: S + 600, detail: { band: "HIGH" } }),
+          mk("vic_conditions", "vic:asthma", { severity: 0, target_ts: S + 600, detail: { band: "MODERATE" } }),
+        ],
+      },
+      air: { items: [mk("air", "air:now", { severity: 1, detail: { band: "POOR", display: "PM2.5 30" } })] },
+    });
+    expect(selectVisible(p, NOW)).toEqual([]);
+  });
+
+  it("fire sev 3 shapes a red condition row", () => {
+    const [r] = one("vic_conditions", mk("vic_conditions", "vic:fire", {
+      name: "Fire danger · Central", severity: 3, target_ts: S + 3600, detail: { band: "EXTREME", display: "EXTREME" },
+    }));
+    expect(r).toMatchObject({ name: "Fire danger · Central", band: "EXTREME", sev: 3, kindTag: "fire · today", countdownText: "1h 0m" });
+    expect(r.urgent).toBe(false);
+  });
+
+  it("asthma severe, warning and air very poor", () => {
+    const [a] = one("vic_conditions", mk("vic_conditions", "vic:asthma", { severity: 3, target_ts: S + 600, detail: { band: "SEVERE" } }));
+    expect(a.kindTag).toBe("asthma · today");
+    const [w] = one("vic_conditions", mk("vic_conditions", "vic:asthma_warning", {
+      severity: 3, detail: { band: "WARNING", warning: true, display: "now" },
+    }));
+    expect(w).toMatchObject({ countdownText: "now", kindTag: "asthma · VicEmergency", band: "WARNING" });
+    const [q] = one("air", mk("air", "air:now", { severity: 3, detail: { band: "VERY POOR", source: "model", display: "PM2.5 62" } }));
+    expect(q).toMatchObject({ countdownText: "PM2.5 62", kindTag: "air · modelled", band: "VERY POOR" });
+  });
+
+  it("grid:price is info, never urgent, held with -- after its interval", () => {
+    const g = (t: number) => mk("grid", "grid:price", { name: "Spot price $162/MWh", target_ts: t, detail: { info_only: true } });
+    const [r] = one("grid", g(S + 192));
+    expect(r).toMatchObject({ infoOnly: true, kindTag: "grid · VIC · next price", countdownText: "03:12", urgent: false });
+    const [old] = one("grid", g(S - 60), "fresh");
+    expect(old).toMatchObject({ countdownText: "--", urgent: false });
+    const both = selectVisible(lprof({ grid: { items: [g(S - 60), { ...g(S + 300) }] } }), NOW);
+    expect(both).toHaveLength(1);
+    expect(both[0].countdownText).toBe("05:00");
+  });
+
+  it("grid mix and solar", () => {
+    const mix = (d: Record<string, unknown>) =>
+      one("grid", mk("grid", "grid:mix", { name: "Grid mix", detail: { info_only: true, ...d } }))[0];
+    expect(mix({ source: "oe", mix: [["coal", 0.65], ["wind", 0.12], ["gas", 0.08]] })).toMatchObject({
+      countdownText: "coal 65%", kindTag: "grid · wind 12% · gas 8%",
+    });
+    expect(mix({ source: "nemweb", partial: true, mix: [["coal", 0.65], ["wind", 0.06]] }).kindTag).toBe("grid · wind 6% · partial mix");
+    expect(mix({ source: "none", mix: [] })).toMatchObject({ countdownText: "--", kindTag: "grid · mix unavailable" });
+    expect(mix({ source: "oe", mix: [["unobtanium", 0.5], ["wind", 0.1]] }).countdownText).toBe("other 50%");
+    const [s] = one("grid", mk("grid", "grid:solar", { name: "Solar share", detail: { info_only: true, display: "19%" } }));
+    expect(s).toMatchObject({ countdownText: "19%", kindTag: "grid · rooftop + farms, of demand" });
+  });
+
+  it("water rows", () => {
+    const w = (d: Record<string, unknown>) =>
+      one("water", mk("water", "water:storage", { name: "Water storage", detail: { info_only: true, ...d } }))[0];
+    expect(w({ percent: 78.4, volume_gl: 1421, display: "78.4%" })).toMatchObject({ countdownText: "78.4%", kindTag: "water · 1,421 of 1,812 GL" });
+    expect(w({ percent: 78.4, volume_gl: null, display: "78.4%" }).kindTag).toBe("water · Melbourne Water");
+    expect(w({ unavailable: true, display: "--" })).toMatchObject({
+      name: "Water storage", countdownText: "--", kindTag: "water · open Melbourne Water",
+      link: "https://www.melbournewater.com.au/water-and-environment/water-management/water-storage-levels",
+    });
+  });
+
+  it("pending/error grid and water layers with no items get placeholder rows", () => {
+    const p = lprof({ grid: { status: "pending", items: [] }, water: { status: "pending", items: [] } });
+    const rows = selectVisible(p, NOW);
+    expect(rows.map((r) => [r.name, r.countdownText, r.kindTag])).toEqual([
+      ["Spot price", "--", "grid · loading"], ["Water storage", "--", "water · loading"],
+    ]);
+    expect(selectVisible(lprof({ grid: { status: "error", items: [] } }), NOW)[0].kindTag).toBe("grid · unavailable");
+  });
+});

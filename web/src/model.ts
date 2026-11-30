@@ -26,7 +26,22 @@ export type RowVM = {
   note?: string;
   warn?: 0 | 1 | 3;
   endRow?: boolean;
+  sev?: 0 | 1 | 3;
+  band?: string;
+  infoOnly?: boolean;
+  redBand?: boolean;
+  link?: string;
 };
+
+/** Only off-origin URL in the client; opened by a user tap, never taken from the payload (T-04-07-01). */
+export const WATER_URL = "https://www.melbournewater.com.au/water-and-environment/water-management/water-storage-levels";
+const WATER_TOTAL_GL = "1,812";
+const FUELS = new Set(["coal", "gas", "wind", "rooftop", "solar", "hydro", "battery", "other"]);
+const BANDS = new Set([
+  "GOOD", "FAIR", "POOR", "VERY POOR", "EXTREMELY POOR",
+  "NO RATING", "MODERATE", "HIGH", "EXTREME", "CATASTROPHIC", "SEVERE", "WARNING", "LOW", "VERY HIGH",
+]);
+const PCT = /^-?\d{1,3}(\.\d)?%$/;
 
 const URGENT_MS = 900_000;
 export const LEAVE_NOW_MS = 60_000;
@@ -42,25 +57,95 @@ const RAIN_TAGS: Record<string, string> = {
   raining: "rain · no end in the next 4 h",
 };
 
-function kindTag(layer: string, detail?: Record<string, unknown> | null): string {
+const fuel = (v: unknown): string => (typeof v === "string" && FUELS.has(v) ? v : "other");
+const pctOf = (v: unknown): string => `${Math.round(Number(v) * 100)}%`;
+
+function mixEntries(d: Record<string, unknown>): [string, number][] {
+  const m = Array.isArray(d.mix) ? d.mix : [];
+  return m
+    .filter((e): e is [unknown, number] => Array.isArray(e) && typeof e[1] === "number" && Number.isFinite(e[1]))
+    .map((e) => [fuel(e[0]), e[1]]);
+}
+
+function gridWaterKind(item: Item, d: Record<string, unknown>): string | null {
+  switch (item.id) {
+    case "grid:price":
+      return "grid · VIC · next price";
+    case "grid:solar":
+      return "grid · rooftop + farms, of demand";
+    case "grid:mix": {
+      const m = mixEntries(d);
+      if (d.source === "none" || !m.length) return "grid · mix unavailable";
+      if (d.partial === true) return `grid · ${m[1] ? `${m[1][0]} ${pctOf(m[1][1])} · ` : ""}partial mix`;
+      return ["grid", ...m.slice(1, 3).map((e) => `${e[0]} ${pctOf(e[1])}`)].join(" · ");
+    }
+    case "water:storage": {
+      if (d.unavailable === true) return "water · open Melbourne Water";
+      const v = d.volume_gl;
+      return typeof v === "number" && Number.isFinite(v)
+        ? `water · ${Math.round(v).toLocaleString("en-US")} of ${WATER_TOTAL_GL} GL`
+        : "water · Melbourne Water";
+    }
+  }
+  return null;
+}
+
+function kindTag(layer: string, detail?: Record<string, unknown> | null, sev = 0): string {
   if (layer === "uv_now" || layer === "uv_window") return "uv";
+  if (sev === 3) {
+    if (layer === "air") return detail?.source === "epa" ? "air · EPA" : "air · modelled";
+    if (layer === "vic_conditions") {
+      if (detail?.warning === true) return "asthma · VicEmergency";
+      return detail?.band === "SEVERE" ? "asthma · today" : "fire · today";
+    }
+  }
   if (layer === "weather") return RAIN_TAGS[String(detail?.kind)] ?? "rain";
   return layer;
+}
+
+const COND_LAYERS = new Set(["air", "vic_conditions"]);
+const sevOf = (n: number): 0 | 1 | 3 => (n >= 3 ? 3 : n >= 1 ? 1 : 0);
+
+/** Loading / unavailable placeholder for a grid or water layer that has no items yet. */
+function placeholder(layer: Layer, nowMs: number): RowVM | null {
+  if (layer.items.length || (layer.status !== "pending" && layer.status !== "error")) return null;
+  const grid = layer.id === "grid";
+  const state = layer.status === "pending" ? "loading" : "unavailable";
+  const item: Item = {
+    id: grid ? "grid:price" : "water:storage", layer: layer.id, group: grid ? "price" : "storage",
+    name: grid ? "Spot price" : "Water storage", verb: "now", target_ts: null, kind: "environment", severity: 0,
+    detail: { info_only: true }, geom: null, fetched_at: nowMs / 1000, stale_after_s: null, computed: true,
+  };
+  const link = !grid && state === "unavailable";
+  return {
+    id: item.id, name: item.name, kindTag: grid ? `grid · ${state}` : link ? "water · open Melbourne Water" : "water · loading",
+    countdownText: "--", targetMs: null, display: null, isFirst: false, item, ageTag: "", stale: false, urgent: false,
+    redCountdown: false, infoOnly: true, sev: 0, ...(link ? { link: WATER_URL } : {}),
+  };
 }
 
 export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
   if (!profile) return [];
   const best = new Map<string, Item>();
   const status = new Map<string, Layer["status"]>();
+  const holders: RowVM[] = [];
   for (const layer of Object.values(profile.layers)) {
     if (layer.id.startsWith("transit_")) continue; // transitRows() owns these
+    if (layer.id === "grid" || layer.id === "water") {
+      const ph = placeholder(layer, nowMs);
+      if (ph) holders.push(ph);
+    }
     for (const item of layer.items) {
       if (item.geom) continue; // positioned items live on the map (D-14)
       if (item.detail && (item.detail.summary === true || item.detail.readout === true || item.detail.overlay === true)) continue;
-      if (item.target_ts !== null && item.target_ts * 1000 <= nowMs) continue;
+      if (COND_LAYERS.has(item.layer) && item.severity < 3) continue; // chips carry normal conditions (D-07)
+      const info = item.detail?.info_only === true;
+      const expired = item.target_ts !== null && item.target_ts * 1000 <= nowMs;
+      if (expired && !info) continue; // info rows are held until the next interval replaces them
       const key = `${item.layer}|${item.group}`;
       const cur = best.get(key);
-      if (!cur || (item.target_ts ?? Infinity) < (cur.target_ts ?? Infinity)) {
+      const curExpired = cur !== undefined && cur.target_ts !== null && cur.target_ts * 1000 <= nowMs;
+      if (!cur || (curExpired && !expired) || (curExpired === expired && (item.target_ts ?? Infinity) < (cur.target_ts ?? Infinity))) {
         best.set(key, item);
         status.set(key, layer.status);
       }
@@ -69,15 +154,27 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
   const rows: RowVM[] = [...best.entries()].map(([key, item]) => {
     const stale = isStale(item, status.get(key) ?? "fresh", nowMs);
     const targetMs = item.target_ts === null ? null : item.target_ts * 1000;
-    const disp = item.detail && typeof item.detail.display === "string" ? item.detail.display : null;
-    const approx = item.detail?.approx === true;
-    const noUrgent = approx || item.detail?.info_only === true; // D-08, D-24: never the generic red
+    const d = item.detail ?? {};
+    const disp = typeof d.display === "string" ? d.display : null;
+    const approx = d.approx === true;
+    const info = d.info_only === true;
+    const sev = sevOf(item.severity);
+    const noUrgent = approx || info || COND_LAYERS.has(item.layer); // D-08, D-24: never the generic red
     const countdown = (): string => (approx ? fmtApprox : fmtCountdown)(((targetMs as number) - nowMs) / 1000);
-    return {
+    let countdownText = targetMs === null ? (disp ?? "") : countdown();
+    if (info && targetMs !== null && targetMs <= nowMs) countdownText = "--";
+    const tag = gridWaterKind(item, d);
+    if (item.id === "grid:mix") {
+      const m = mixEntries(d);
+      countdownText = d.source === "none" || !m.length ? "--" : `${m[0][0]} ${pctOf(m[0][1])}`;
+    } else if (item.id === "grid:solar" || item.id === "water:storage") {
+      countdownText = disp !== null && PCT.test(disp) ? disp : "--";
+    }
+    const vm: RowVM = {
       id: item.id,
-      name: item.name,
-      kindTag: kindTag(item.layer, item.detail),
-      countdownText: targetMs === null ? (disp ?? "") : countdown(),
+      name: item.id === "water:storage" && d.unavailable === true ? "Water storage" : item.name,
+      kindTag: tag ?? kindTag(item.layer, item.detail, sev),
+      countdownText,
       targetMs,
       display: disp,
       isFirst: false,
@@ -86,9 +183,23 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
       stale,
       urgent: !noUrgent && !stale && targetMs !== null && targetMs - nowMs > 0 && targetMs - nowMs < URGENT_MS,
       redCountdown: false,
+      sev,
     };
+    if (info) vm.infoOnly = true;
+    if (item.id === "water:storage" && d.unavailable === true) {
+      vm.countdownText = "--";
+      vm.link = WATER_URL;
+    }
+    const band = d.band;
+    if (typeof band === "string" && BANDS.has(band) && (COND_LAYERS.has(item.layer) || item.layer === "uv_now")) vm.band = band;
+    if (sev === 3 && COND_LAYERS.has(item.layer)) {
+      if (item.layer === "air") vm.countdownText = disp ?? "--";
+      else if (d.warning === true) vm.countdownText = "now";
+    }
+    return vm;
   });
   rows.sort((x, y) => (x.targetMs ?? Infinity) - (y.targetMs ?? Infinity));
+  rows.push(...holders);
   const soonestUrgent = rows.find((r) => r.urgent);
   if (soonestUrgent) soonestUrgent.redCountdown = true;
   const first = rows.find((r) => r.targetMs !== null);
