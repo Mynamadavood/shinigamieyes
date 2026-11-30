@@ -19,6 +19,7 @@ import { Drawer } from "./ui/drawer";
 import { NextList } from "./ui/next-list";
 import type { ListState } from "./ui/next-list";
 import { OffgridBanner } from "./ui/offgrid-banner";
+import { ConditionsSheet } from "./ui/conditions-sheet";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
 import { chipsFor } from "./chips";
@@ -149,6 +150,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const openDisruptions = (): void => {
     disSheet.open(profile?.layers["transit_disruptions"], readouts.disruptionsEl ?? undefined);
   };
+  const condSheet = new ConditionsSheet(document.body, { reducedMotion });
   const onRowTap = (row: RowVM): void => {
     if (row.endRow) {
       drawer.collapse();
@@ -163,9 +165,9 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const list = new NextList(slots.listHost, { onRowTap: (row) => onRowTap(row) });
   const readouts = new Readouts(slots.readoutsLeft, slots.readoutsRight, {
     onDisruptionsTap: () => openDisruptions(),
-    onWeatherTap: () => {}, // 04-05 binds the conditions sheet
+    onWeatherTap: () => condSheet.open(profile, readouts.weatherEl ?? undefined),
   });
-  const chipsRow = new ChipsRow(slots.chipSlot, { onTap: () => {} }); // 04-05 opens the conditions sheet
+  const chipsRow = new ChipsRow(slots.chipSlot, { onTap: () => condSheet.open(profile, chipsRow.el) });
   const conn = createConnectivity();
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
   let profile: Profile | null = null;
@@ -200,7 +202,10 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const handle: AppHandle = {
     setLocationParams(p) {
       // the disruption sheet lists the previous place's alerts: close it on a location change (WR-W10)
-      if (locationIdentity(paramKey(p)) !== locationIdentity(paramKey(params))) disSheet.close();
+      if (locationIdentity(paramKey(p)) !== locationIdentity(paramKey(params))) {
+        disSheet.close();
+        condSheet.close();
+      }
       params = p;
       void refetch();
       stream?.reopen(p);
@@ -285,6 +290,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     chipsRow.update(chipsFor(profile, now));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);
+    if (condSheet.isOpen()) condSheet.update(profile);
   }
 
   function render(): void {

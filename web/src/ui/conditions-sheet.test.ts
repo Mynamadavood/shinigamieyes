@@ -91,3 +91,48 @@ describe("conditionRows", () => {
     expect(conditionRows(null, NOW)).toEqual([]);
   });
 });
+
+import { afterEach } from "vitest";
+import { ConditionsSheet } from "./conditions-sheet";
+
+describe("ConditionsSheet", () => {
+  afterEach(() => document.body.replaceChildren());
+  function setup(p: Profile) {
+    document.body.replaceChildren();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    const sheet = new ConditionsSheet(document.body, { reducedMotion: true });
+    sheet.open(p, opener);
+    return { sheet, opener };
+  }
+  const q = (s: string) => document.querySelector(s);
+  const red = prof([lay("air", [air("VERY POOR", 3)]), lay("vic_conditions", [fire])]);
+
+  it("opens as dialog, focuses title, closes on Escape and returns focus", () => {
+    const { sheet, opener } = setup(red);
+    expect(q(".sheet")!.getAttribute("aria-label")).toBe("All conditions");
+    expect(q(".sheet-title")!.textContent).toBe("CONDITIONS");
+    expect(document.activeElement).toBe(q(".sheet-title"));
+    q(".sheet-backdrop")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(sheet.isOpen()).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  });
+  it("severity classes and warn glyph", () => {
+    setup(red);
+    expect(q(".cond-row.s3 .band.s3 svg")).not.toBeNull();
+    expect(q(".cond-row.s1 .band.s1")).not.toBeNull();
+  });
+  it("pin shows the area note, others do not", () => {
+    setup(prof([lay("air", [air("POOR", 1)])], "pin"));
+    expect((q(".sheet > .sheet-message") as HTMLElement).hidden).toBe(false);
+    document.body.replaceChildren();
+    setup(prof([lay("air", [air("POOR", 1)])]));
+    expect((q(".sheet > .sheet-message") as HTMLElement).hidden).toBe(true);
+  });
+  it("footer and empty state", () => {
+    setup(prof([]));
+    expect(q(".cond-list")!.textContent).toBe("No conditions loaded yet.");
+    expect(q(".dis-foot")!.textContent).toContain("Air quality modelled by CAMS via Open-Meteo.com");
+    expect(q(".dis-foot")!.textContent).toContain("UV: ARPANSA");
+  });
+});
