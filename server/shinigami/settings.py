@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     epa_api_key: SecretStr | None = Field(
         None, validation_alias=AliasChoices("EPA_API_KEY", "SHINIGAMI_EPA_API_KEY")
     )
+    # OpenElectricity key (D-17): optional; keyless mix is tried first.
+    openelectricity_api_key: SecretStr | None = Field(
+        None,
+        validation_alias=AliasChoices(
+            "OPENELECTRICITY_API_KEY", "SHINIGAMI_OPENELECTRICITY_API_KEY"
+        ),
+    )
     contact_email: str = ""
     default_lat: float = -37.8136
     default_lon: float = 144.9631

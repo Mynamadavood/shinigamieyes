@@ -28,8 +28,14 @@ async def test_health_air_default(client):
 
 async def test_health_air_with_key_never_leaks(settings, monkeypatch):
     monkeypatch.setenv("EPA_API_KEY", "FAKE-EPA-KEY")
-    paths = {k: getattr(settings, k) for k in type(settings).model_fields if k.endswith(("_dir", "_path"))}
-    keyed = type(settings)(**paths, ptv_devid=None, ptv_key=None)  # epa key comes from the env alias
+    paths = {
+        k: getattr(settings, k)
+        for k in type(settings).model_fields
+        if k.endswith(("_dir", "_path"))
+    }
+    keyed = type(settings)(
+        **paths, ptv_devid=None, ptv_key=None
+    )  # epa key comes from the env alias
     assert keyed.epa_api_key.get_secret_value() == "FAKE-EPA-KEY"
     app = create_app(keyed, start_runtime=False)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
@@ -71,7 +77,12 @@ async def test_security_headers(client):
     assert "blob:" not in csp
     assert "http:" not in csp and "https:" not in csp
     assert "*" not in csp
-    for directive in ("connect-src 'self'", "img-src 'self' data:", "font-src 'self'", "worker-src 'self'"):
+    for directive in (
+        "connect-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "worker-src 'self'",
+    ):
         assert directive in csp
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "no-referrer"
@@ -111,3 +122,8 @@ async def test_sse_probe_ticks(client, monkeypatch):
 
 async def test_sse_probe_bounded(client):
     assert (await client.get("/api/_sse_probe?n=500")).status_code == 422
+
+
+async def test_health_grid_default(client):
+    body = (await client.get("/api/health")).json()
+    assert body["grid"] == {"age_s": None, "mix_source": None, "oe_key": False}

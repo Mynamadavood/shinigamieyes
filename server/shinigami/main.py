@@ -17,6 +17,7 @@ from shinigami.providers.air import AirProvider
 from shinigami.providers.arpansa import ArpansaUvProvider
 from shinigami.providers.base import ProviderContext
 from shinigami.providers.cameras import CctvCameraProvider, RoadCameraProvider
+from shinigami.providers.grid import GridProvider
 from shinigami.providers.sun import SunProvider
 from shinigami.providers.transit import (
     TransitDeparturesProvider,
@@ -58,6 +59,8 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         settings.ptv_key.get_secret_value() if settings.ptv_key else None,
     )
     air = AirProvider(settings.epa_api_key.get_secret_value() if settings.epa_api_key else None)
+    oe_key = settings.openelectricity_api_key
+    grid = GridProvider(oe_key.get_secret_value() if oe_key else None)
     providers = [
         SunProvider(),
         ArpansaUvProvider(),
@@ -65,6 +68,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         WeatherProvider(),
         VicConditionsProvider(),
         air,
+        grid,
         CctvCameraProvider(cameras),
         RoadCameraProvider(cameras),
         TransitStopsProvider(transit),
@@ -121,6 +125,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.cameras = cameras
     app.state.transit = transit
     app.state.air = air
+    app.state.grid = grid
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 
