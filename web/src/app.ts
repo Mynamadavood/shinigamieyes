@@ -21,6 +21,8 @@ import type { ListState } from "./ui/next-list";
 import { OffgridBanner } from "./ui/offgrid-banner";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
+import { chipsFor } from "./chips";
+import { ChipsRow } from "./ui/chips-row";
 import { mountHero, shouldPlayHero } from "./ui/hero";
 import type { HeroHandle } from "./ui/hero";
 import { mountShell } from "./ui/shell";
@@ -163,6 +165,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     onDisruptionsTap: () => openDisruptions(),
     onWeatherTap: () => {}, // 04-05 binds the conditions sheet
   });
+  const chipsRow = new ChipsRow(slots.chipSlot, { onTap: () => {} }); // 04-05 opens the conditions sheet
   const conn = createConnectivity();
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
   let profile: Profile | null = null;
@@ -279,6 +282,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     list.setState(deriveListState(rows.length, profile !== null, conn.state()));
     list.update(rows, now);
     readouts.update(rows, profile, now);
+    chipsRow.update(chipsFor(profile, now));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);
   }

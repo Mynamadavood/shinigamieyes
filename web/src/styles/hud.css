@@ -190,3 +190,43 @@
 .dis-countdown { font-size: var(--fs-countdown); font-weight: 700; color: var(--c-blue); font-variant-numeric: tabular-nums; }
 .dis-empty { margin: 0; padding: var(--s-md); font-size: var(--fs-label); line-height: var(--lh-label); color: var(--c-dim); }
 .dis-foot { margin: 0; padding: var(--s-md); font-size: var(--fs-label); line-height: var(--lh-label); color: var(--c-dim); }
+
+/* Phase 4 condition chips */
+.chip-row {
+  flex: none;
+  height: var(--chip-row-h);
+  background: var(--c-panel);
+  border-bottom: 1px solid var(--c-frame);
+  padding: 0 var(--s-md);
+  display: flex;
+  align-items: center;
+  gap: var(--s-sm);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  pointer-events: auto;
+}
+.chip-row::-webkit-scrollbar { display: none; }
+.chip-row[hidden] { display: none; }
+.chip-row:active { background: var(--c-surface); }
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--chip-h);
+  padding: 0 var(--s-sm);
+  gap: var(--s-xs);
+  border: 1px solid var(--c-blue);
+  font-size: var(--fs-label);
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--c-text);
+}
+.chip-kind { font-weight: 700; }
+.chip-band { font-weight: 400; margin-left: -4px; }
+.chip.red { background: var(--c-red-deep); border-color: var(--c-red); color: var(--c-on-red); font-weight: 700; }
+.chip.red .chip-band { font-weight: 700; }
+.chip-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.chip.stale { opacity: var(--o-stale); }

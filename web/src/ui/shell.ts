@@ -6,6 +6,7 @@ export interface ShellSlots {
   titleBar: HTMLElement;
   titleText: HTMLElement;
   bannerSlot: HTMLElement;
+  chipSlot: HTMLElement;
   locationSlot: HTMLElement;
   readoutsLeft: HTMLElement;
   readoutsRight: HTMLElement;
@@ -33,6 +34,10 @@ export function mountShell(root: HTMLElement): ShellSlots {
   titleBar.append(titleText, close);
 
   const bannerSlot = el("div", "banner-slot");
+  const chipSlot = el("div", "chip-row");
+  chipSlot.setAttribute("role", "button");
+  chipSlot.tabIndex = 0;
+  chipSlot.hidden = true;
   const locationSlot = el("div", "location-strip");
   const readoutsLeft = el("div", "readouts-col readouts-left");
   const readoutsRight = el("div", "readouts-col readouts-right");
@@ -40,7 +45,7 @@ export function mountShell(root: HTMLElement): ShellSlots {
   readouts.append(readoutsLeft, readoutsRight);
 
   const hud = el("div", "hud");
-  hud.append(titleBar, bannerSlot, locationSlot, readouts);
+  hud.append(titleBar, bannerSlot, chipSlot, locationSlot, readouts);
 
   const controls = el("div", "map-controls");
 
@@ -59,7 +64,7 @@ export function mountShell(root: HTMLElement): ShellSlots {
 
   root.replaceChildren(mapHost, hud, controls, drawer);
   return {
-    mapHost, hud, titleBar, titleText, bannerSlot, locationSlot,
+    mapHost, hud, titleBar, titleText, bannerSlot, chipSlot, locationSlot,
     readoutsLeft, readoutsRight, controls, drawer, listHost, footer, attribution,
   };
 }

@@ -69,4 +69,8 @@
   --pointer-max-w: 208px;
   --o-stale: 0.55;
   --o-fade: 0.35;
+
+  /* Phase 4 chips */
+  --chip-row-h: 44px;
+  --chip-h: 24px;
 }
