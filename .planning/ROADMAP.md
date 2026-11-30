@@ -206,7 +206,7 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans:** 2/16 plans executed
+**Plans:** 5/16 plans executed
 
 Plans:
 **Wave 1**
@@ -216,9 +216,9 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 04-03-PLAN.md — Conditions slice (server): VicEmergency fire danger + thunderstorm asthma per district, UV severity (wave 2)
-- [ ] 04-04-PLAN.md — Conditions slice (web): chip row from server severities (wave 2)
-- [ ] 04-07-PLAN.md — Ranking slice (logic): rankStrip, condition/grid/water row shaping, corner exclusions (wave 2)
+- [x] 04-03-PLAN.md — Conditions slice (server): VicEmergency fire danger + thunderstorm asthma per district, UV severity (wave 2)
+- [x] 04-04-PLAN.md — Conditions slice (web): chip row from server severities (wave 2)
+- [x] 04-07-PLAN.md — Ranking slice (logic): rankStrip, condition/grid/water row shaping, corner exclusions (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 2/16 | In Progress|  |
+| 4. Environment, Grid/Water and Ranking | 5/16 | In Progress|  |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
