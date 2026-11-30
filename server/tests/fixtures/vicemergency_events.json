@@ -1,0 +1,174 @@
+{
+ "type": "FeatureCollection",
+ "properties": {
+  "lastUpdated": "2026-11-20T03:00:00Z",
+  "featureCount": 3,
+  "conditions": {
+   "fdr": {
+    "Central": "NO FORECAST",
+    "East Gippsland": "MODERATE",
+    "Mallee": "EXTREME",
+    "North Central": "MODERATE",
+    "North East": "MODERATE",
+    "Northern Country": "MODERATE",
+    "South West": "MODERATE",
+    "West and South Gippsland": "MODERATE",
+    "Wimmera": "HIGH"
+   },
+   "tfb": {
+    "Central": "NO - RESTRICTIONS MAY APPLY",
+    "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+    "Mallee": "NO - RESTRICTIONS MAY APPLY",
+    "North Central": "NO - RESTRICTIONS MAY APPLY",
+    "North East": "NO - RESTRICTIONS MAY APPLY",
+    "Northern Country": "NO - RESTRICTIONS MAY APPLY",
+    "South West": "NO - RESTRICTIONS MAY APPLY",
+    "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+    "Wimmera": "NO - RESTRICTIONS MAY APPLY"
+   },
+   "heat": {
+    "Central": "Not Declared",
+    "East Gippsland": "Not Declared",
+    "Mallee": "Not Declared",
+    "North Central": "Not Declared",
+    "North East": "Not Declared",
+    "Northern Country": "Not Declared",
+    "South West": "Not Declared",
+    "West and South Gippsland": "Not Declared",
+    "Wimmera": "Not Declared"
+   },
+   "asthma": {
+    "Central": "Minor",
+    "East Gippsland": "Minor",
+    "Mallee": "Minor",
+    "North Central": "Minor",
+    "North East": "Minor",
+    "Northern Country": "Minor",
+    "South West": "Minor",
+    "West and South Gippsland": "Minor",
+    "Wimmera": "Moderate"
+   },
+   "forecasts": [
+    {
+     "date": "2026-11-19T13:00:00.000Z",
+     "fdr": {
+      "Central": "NO FORECAST",
+      "East Gippsland": "MODERATE",
+      "Mallee": "EXTREME",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "HIGH"
+     },
+     "asthma": {
+      "Central": "Minor",
+      "East Gippsland": "Minor",
+      "Mallee": "Minor",
+      "North Central": "Minor",
+      "North East": "Minor",
+      "Northern Country": "Minor",
+      "South West": "Minor",
+      "West and South Gippsland": "Minor",
+      "Wimmera": "Moderate"
+     }
+    },
+    {
+     "date": "2026-11-20T13:00:00.000Z",
+     "fdr": {
+      "Central": "MODERATE",
+      "East Gippsland": "MODERATE",
+      "Mallee": "MODERATE",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "MODERATE"
+     },
+     "asthma": {
+      "Central": "Severe",
+      "East Gippsland": "Minor",
+      "Mallee": "Minor",
+      "North Central": "Minor",
+      "North East": "Minor",
+      "Northern Country": "Minor",
+      "South West": "Minor",
+      "West and South Gippsland": "Minor",
+      "Wimmera": "Minor"
+     }
+    },
+    {
+     "date": "2026-11-21T13:00:00.000Z",
+     "fdr": {
+      "Central": "MODERATE",
+      "East Gippsland": "MODERATE",
+      "Mallee": "MODERATE",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "MODERATE"
+     },
+     "asthma": {
+      "Central": "Minor",
+      "East Gippsland": "Minor",
+      "Mallee": "Minor",
+      "North Central": "Minor",
+      "North East": "Minor",
+      "Northern Country": "Minor",
+      "South West": "Minor",
+      "West and South Gippsland": "Minor",
+      "Wimmera": "Moderate"
+     }
+    },
+    {
+     "date": "2026-11-22T13:00:00.000Z",
+     "fdr": {
+      "Central": "MODERATE",
+      "East Gippsland": "MODERATE",
+      "Mallee": "MODERATE",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "MODERATE"
+     }
+    }
+   ]
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "category1": "Fire",
+    "category2": "Planned Burn",
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "name": "FIXTURE-NAME-ONE",
+    "webBody": "FIXTURE-WEB-BODY"
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "category1": "Met",
+    "category2": "Strong Wind",
+    "sourceTitle": "FIXTURE-SOURCE-TITLE-2",
+    "name": "FIXTURE-NAME-TWO"
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "category1": "Met",
+    "category2": "Thunderstorm Asthma",
+    "sourceTitle": "FIXTURE-ASTHMA-TITLE",
+    "name": "FIXTURE-ASTHMA-NAME"
+   }
+  }
+ ]
+}
