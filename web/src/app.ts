@@ -1,6 +1,7 @@
 import { nowMs, setOffset } from "./clock";
 import { pad2 } from "./format";
 import { selectVisible, type RowVM } from "./model";
+import { rankStrip } from "./rank";
 import { HttpError, applyLayer, fetchProfile, openStream } from "./net";
 import type { StreamHandle } from "./net";
 import { createLocation, haversineM, loadPlaces, loadSavedState, toParams } from "./location";
@@ -279,13 +280,27 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     slots.footer.textContent = `server ${pad2(d.getHours())}:${pad2(d.getMinutes())} · v0.1.0`;
   }
 
-  slots.attribution.textContent = PTV_LICENCE;
+  function attributionText(rows: RowVM[]): string {
+    const L = profile?.layers ?? {};
+    const parts: string[] = [];
+    if (L["weather"]?.items.length) parts.push("Weather data by Open-Meteo.com (CC BY 4.0)");
+    if (L["grid"]?.items.length) {
+      const oe = L["grid"].items.some((i) => i.id === "grid:mix" && i.detail?.source === "oe");
+      parts.push(`Grid price and demand: AEMO${oe ? " · Fuel mix: OpenElectricity" : ""}`);
+    }
+    if (rows.some((r) => r.id === "water:storage" && r.countdownText.endsWith("%"))) parts.push("Water storage: Melbourne Water");
+    if (L["transit_stops"]) parts.push(PTV_LICENCE);
+    return parts.join(" · ");
+  }
 
   function renderRows(now: number): void {
-    slots.attribution.hidden = !profile?.layers["transit_stops"];
     const rows = selectVisible(profile, now);
-    list.setState(deriveListState(rows.length, profile !== null, conn.state()));
-    list.update(rows, now);
+    const ranked = rankStrip(rows, now);
+    const attr = attributionText(rows);
+    if (slots.attribution.textContent !== attr) slots.attribution.textContent = attr;
+    slots.attribution.hidden = attr === "";
+    list.setState(deriveListState(ranked.length, profile !== null, conn.state()));
+    list.update(ranked, now);
     readouts.update(rows, profile, now);
     chipsRow.update(chipsFor(profile, now));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)

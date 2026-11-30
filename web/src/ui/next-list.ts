@@ -50,7 +50,7 @@ export class NextList {
   }
 
   private create(link = false): RowEls {
-    const root = document.createElement(link ? "a" : "div");
+    const root: HTMLElement = document.createElement(link ? "a" : "div");
     root.className = "row entering";
     if (link) {
       root.setAttribute("target", "_blank");

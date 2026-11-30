@@ -548,3 +548,49 @@ describe("5-minute visible refetch (04-02, Pitfall 4)", () => {
     expect(count(f)).toBe(before);
   });
 });
+
+describe("ranked strip and attributions (04-09)", () => {
+  const mk = (id: string, items: any[]): Layer => ({ id, status: "fresh", rev: 1, as_of: 1, attribution: "", items }) as unknown as Layer;
+  const it0 = (layerId: string, id: string, name: string, ts: number | null, sev: number, detail: any): any => ({
+    id, layer: layerId, group: id, name, verb: "ends", target_ts: ts, kind: "environment", severity: sev,
+    detail, geom: null, fetched_at: Math.floor(Date.now() / 1000), stale_after_s: null, computed: true,
+  });
+  const run = async (layers: Record<string, Layer>) => {
+    const p = { server_time: Math.floor(Date.now() / 1000), rev: 1, location: { source: "default", lat: null, lon: null }, layers } as unknown as Profile;
+    const fetchImpl = vi.fn(async (u: string) => (isProfile(u) ? json(p) : json([]))) as unknown as typeof fetch;
+    const pr = boot(root, { fetchImpl, EventSourceImpl: ES, geolocation, hero: false });
+    await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 100);
+    await pr;
+    await vi.advanceTimersByTimeAsync(200);
+  };
+  const attrib = () => root.querySelector<HTMLElement>(".footer-attrib")!;
+  const now = () => Math.floor(Date.now() / 1000);
+
+  it("a red fire row ranks first, ahead of sun rows", async () => {
+    await run({
+      sun: mk("sun", [it0("sun", "sun:a", "Golden hour", now() + 600, 0, null), it0("sun", "sun:b", "Sunset", now() + 1200, 0, null)]),
+      vic_conditions: mk("vic_conditions", [it0("vic_conditions", "fire:c", "Fire danger · Central", now() + 5000, 3, { band: "EXTREME" })]),
+    });
+    const first = root.querySelector(".next-list .row")!;
+    expect(first.textContent).toContain("Fire danger");
+    expect(first.classList.contains("red-band")).toBe(true);
+  });
+
+  it("builds attribution from the layers present and hides when none apply", async () => {
+    await run({
+      weather: mk("weather", [it0("weather", "w:1", "Rain", now() + 600, 0, { kind: "rain_start", approx: true })]),
+      grid: mk("grid", [it0("grid", "grid:price", "Spot price", null, 0, { info_only: true }), it0("grid", "grid:mix", "Mix", null, 0, { source: "oe", mix: [["wind", 0.5]] })]),
+    });
+    expect(attrib().textContent).toBe("Weather data by Open-Meteo.com (CC BY 4.0) · Grid price and demand: AEMO · Fuel mix: OpenElectricity");
+    expect(attrib().hidden).toBe(false);
+  });
+
+  it("grid with nemweb source drops the OpenElectricity credit; no layers hides it", async () => {
+    await run({ grid: mk("grid", [it0("grid", "grid:mix", "Mix", null, 0, { source: "nemweb", mix: [] })]) });
+    expect(attrib().textContent).toBe("Grid price and demand: AEMO");
+    document.body.innerHTML = '<div id="app"></div>';
+    root = document.getElementById("app")!;
+    await run({});
+    expect(attrib().hidden).toBe(true);
+  });
+});
