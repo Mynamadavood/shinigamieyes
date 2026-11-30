@@ -78,6 +78,7 @@ vi.mock("maplibre-gl", () => {
       delete this.layers[id];
     });
     setPaintProperty = vi.fn();
+    setLayoutProperty = vi.fn();
     off = vi.fn();
   }
   class FakeMarker {
@@ -847,5 +848,57 @@ describe("transit stops and edge pointers", () => {
     handle.setView({ kind: "pin", lat: -37.8, lon: 144.9, label: "A", placeId: "a" });
     handle.setProfile(stopProfile([stopItem("x", 144.901, -37.799, 100)]));
     expect(h.instance.fitBounds).not.toHaveBeenCalled();
+  });
+});
+
+describe("radar overlay", () => {
+  const radarProfile = (ageS: number, nowS: number): any => {
+    const p = profileWith([]);
+    p.layers.radar = {
+      id: "radar", status: "fresh", rev: 1, as_of: 0, attribution: "",
+      items: [{
+        id: "radar:frame", layer: "radar", group: "weather", name: "Radar", verb: "", target_ts: null, kind: "info",
+        severity: 0, geom: null, fetched_at: nowS - ageS, stale_after_s: null, computed: false,
+        detail: { overlay: true, url: "/api/radar/1.png", frame_ts: nowS - ageS, bounds: [140, -39, 150, -34] },
+      }],
+    };
+    return p;
+  };
+  const nowS = () => Date.now() / 1000;
+
+  it("adds the layer on a radar profile, hides it (source kept) when absent", async () => {
+    const handle = (await createMap(mkDeps()))!;
+    h.instance.emit("style.load");
+    handle.setProfile(radarProfile(60, nowS()));
+    expect(h.instance.addSource).toHaveBeenCalledWith("radar", expect.objectContaining({ url: "/api/radar/1.png" }));
+    handle.setProfile(profileWith([]));
+    expect(h.instance.setLayoutProperty).toHaveBeenCalledWith("radar", "visibility", "none");
+    expect(h.instance.sources["radar"]).toBeDefined();
+    handle.destroy();
+  });
+
+  it("#radarcal draws the calibration image", async () => {
+    location.hash = "#radarcal";
+    const handle = (await createMap(mkDeps()))!;
+    h.instance.emit("style.load");
+    handle.setProfile(radarProfile(60, nowS()));
+    expect(h.instance.addSource).toHaveBeenCalledWith("radar", expect.objectContaining({ url: "/api/radar/cal.png" }));
+    handle.destroy();
+    location.hash = "";
+  });
+
+  it("the 1 s ticker dims a frame crossing 10 min without a new profile", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+    try {
+      const handle = (await createMap(mkDeps()))!;
+      h.instance.emit("style.load");
+      handle.setProfile(radarProfile(599, nowS()));
+      expect(h.instance.setPaintProperty).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(3000);
+      expect(h.instance.setPaintProperty).toHaveBeenCalledWith("radar", "raster-opacity", 0.3);
+      handle.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

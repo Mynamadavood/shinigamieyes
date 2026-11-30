@@ -106,3 +106,21 @@
   height: 1px;
   pointer-events: none;
 }
+
+/* radar stamp (D-02): bottom-left above the drawer, hidden once the drawer opens above peek */
+.radar-stamp {
+  position: fixed;
+  left: calc(var(--s-md) + env(safe-area-inset-left));
+  bottom: calc(var(--drawer-h, var(--drawer-peek)) + env(safe-area-inset-bottom) + var(--s-md));
+  height: 24px;
+  padding: 0 var(--s-sm);
+  background: var(--c-panel);
+  border: 1px solid var(--c-frame);
+  color: var(--c-dim);
+  font-size: 12px;
+  line-height: 22px;
+  pointer-events: none;
+  z-index: 3;
+}
+.radar-stamp[hidden] { display: none; }
+body:has(.drawer.open) .radar-stamp { display: none; }

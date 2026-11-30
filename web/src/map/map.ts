@@ -8,6 +8,8 @@ import type { Item } from "../types";
 import { DEFAULT_FONT, buildStyle, readStyleTokens } from "./style";
 import type { MapDeps, MapHandle, MapView } from "./types";
 import { RING_SOURCE,readRingTokens, syncRing, type RingMap } from "./accuracy-ring";
+import { RadarOverlay } from "./radar";
+import { startTicker } from "../ticker";
 import { createFollow } from "./follow";
 import { Card } from "./card";
 import { BuildingSelector, buildingCardContent, buildingHeight, type BuildingMap } from "./buildings";
@@ -328,9 +330,17 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     ringPending = null;
     syncRing(ringMap, v, ringTokens);
   };
+  // radar overlay (D-02): `#radarcal` is read once and draws the calibration image instead
+  const radarCal = location.hash === "#radarcal";
+  const radar = new RadarOverlay(map as unknown as ConstructorParameters<typeof RadarOverlay>[0], deps.controls);
+  let radarLayer: Layer | undefined;
+  const updateRadar = (nowMs: number) => {
+    if (styleReady) radar.update(radarLayer, nowMs, radarCal);
+  };
   const onStyleReady = () => {
     styleReady = true;
     if (ringPending) applyRing(ringPending);
+    updateRadar(Date.now());
   };
   map.on("style.load", onStyleReady);
   map.on("load", onStyleReady);
@@ -383,10 +393,14 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     onTap: () => userPanned(),
     padding: () => ({ top: 0, left: 0, right: 0, bottom: bottomPadding() }),
     avoid: () => {
+      const out: Rect[] = [];
+      const sr = radar.stampRect();
+      if (sr) out.push(sr);
       const r = document.querySelector(".recenter:not(.is-hidden)");
-      if (!r) return [];
+      if (!r) return out;
       const b = r.getBoundingClientRect();
-      return [{ top: b.top, left: b.left, right: b.right, bottom: b.bottom }];
+      out.push({ top: b.top, left: b.left, right: b.right, bottom: b.bottom });
+      return out;
     },
     onArrive: (id) => {
       tags.openById(id);
@@ -408,6 +422,7 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     const el = document.querySelector(sel);
     if (el && chromeWatch) chromeWatch.observe(el);
   }
+  const stopRadarTick = startTicker(updateRadar);
   let currentOrigin: TagOrigin = null;
   let lastStopItems: Item[] = [];
   let lastCardLayers: unknown[] = [];
@@ -549,6 +564,8 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
       return item ? goToStop(item) : false;
     },
     setProfile(p) {
+      radarLayer = p?.layers["radar"];
+      updateRadar(Date.now());
       // a frame for another layer leaves the tag layer objects untouched (applyLayer copies
       // references), so the tags (and any open tag card) are only reconciled when one changes
       const tagLayers = TAG_LAYERS.map((id) => p?.layers[id]);
@@ -612,6 +629,7 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     },
     destroy() {
       document.removeEventListener("visibilitychange", onVisible);
+      stopRadarTick();
       hint.remove();
       recenterBtn.remove();
       ring.remove();
