@@ -24,6 +24,8 @@ import { ConditionsSheet } from "./ui/conditions-sheet";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
 import { chipsFor } from "./chips";
+import { DEFAULT_TOGGLES, applyToggles, loadToggles, rowVisible, saveToggles, visibleChips } from "./toggles";
+import type { Toggles } from "./toggles";
 import { ChipsRow } from "./ui/chips-row";
 import { mountHero, shouldPlayHero } from "./ui/hero";
 import type { HeroHandle } from "./ui/hero";
@@ -43,6 +45,8 @@ export interface BootDeps {
 }
 export interface AppHandle {
   setLocationParams(params: URLSearchParams | null): void;
+  /** Phone-only layer switches (D-15): persist, then re-render from the held profile. */
+  setToggles(t: Toggles): void;
 }
 
 export const REFETCH_MS = 300_000;
@@ -172,6 +176,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const conn = createConnectivity();
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
   let profile: Profile | null = null;
+  let toggles: Toggles = { ...DEFAULT_TOGGLES };
   let params: URLSearchParams | null = null;
   let profileKey: string | null = null;
   let stream: StreamHandle | null = null;
@@ -211,6 +216,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       void refetch();
       stream?.reopen(p);
     },
+    setToggles: (t) => applyToggleChange(t),
   };
 
   const strip = new LocationStrip(slots.locationSlot, () => sheet.open());
@@ -249,7 +255,19 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       mapViewKey = key;
       mapHandle.setView(view);
     }
-    mapHandle.setProfile(profile);
+    mapHandle.setProfile(shown());
+  }
+
+  /** The held profile (already stripped) with switched-off families filtered out; never adds layers. */
+  function shown(): Profile | null {
+    return applyToggles(profile, toggles);
+  }
+
+  function applyToggleChange(t: Toggles): void {
+    toggles = { ...t };
+    void saveToggles(toggles);
+    syncMap();
+    render();
   }
 
   async function startMap(): Promise<void> {
@@ -281,7 +299,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   }
 
   function attributionText(rows: RowVM[]): string {
-    const L = profile?.layers ?? {};
+    const L = shown()?.layers ?? {};
     const parts: string[] = [];
     if (L["weather"]?.items.length) parts.push("Weather data by Open-Meteo.com (CC BY 4.0)");
     if (L["grid"]?.items.length) {
@@ -294,15 +312,15 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   }
 
   function renderRows(now: number): void {
-    const rows = selectVisible(profile, now);
+    const rows = selectVisible(profile, now).filter((r) => rowVisible(r, toggles));
     const ranked = rankStrip(rows, now);
     const attr = attributionText(rows);
     if (slots.attribution.textContent !== attr) slots.attribution.textContent = attr;
     slots.attribution.hidden = attr === "";
     list.setState(deriveListState(ranked.length, profile !== null, conn.state()));
     list.update(ranked, now);
-    readouts.update(rows, profile, now);
-    chipsRow.update(chipsFor(profile, now));
+    readouts.update(rows, shown(), now);
+    chipsRow.update(visibleChips(chipsFor(profile, now), toggles));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);
     if (condSheet.isOpen()) condSheet.update(profile);
@@ -314,11 +332,12 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
 
   const bootStart = Date.now();
   // (2) cached-first: IndexedDB is read before any network request is started.
-  const [cached, lastSync, savedLoc] = await withTimeout(
-    Promise.all([loadCachedProfile(), loadLastSync(), loadSavedState()]),
+  const [cached, lastSync, savedLoc, loadedToggles] = await withTimeout(
+    Promise.all([loadCachedProfile(), loadLastSync(), loadSavedState(), loadToggles()]),
     IDB_TIMEOUT_MS,
-    [null, null, undefined] as [CachedProfile | null, number | null, LocationState | undefined],
+    [null, null, undefined, DEFAULT_TOGGLES] as [CachedProfile | null, number | null, LocationState | undefined, Toggles],
   );
+  toggles = { ...loadedToggles };
   conn.seedSync(lastSync);
   // WR-W4: only adopt a cached profile fetched for the location being restored; a profile for
   // another place must never show under this one's label or have its frames merged into it

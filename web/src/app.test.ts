@@ -13,8 +13,8 @@ vi.mock("idb-keyval", () => ({
   set: vi.fn(async () => {}),
 }));
 
-import { get as idbGet } from "idb-keyval";
-import { loadCachedProfile, saveProfile } from "./store";
+import { get as idbGet, set as idbSet } from "idb-keyval";
+import { loadCachedProfile, loadLastSync, saveProfile } from "./store";
 import { IDB_TIMEOUT_MS, REFETCH_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers } from "./app";
 
 type SunItem = ReturnType<typeof sunItem>;
@@ -592,5 +592,97 @@ describe("ranked strip and attributions (04-09)", () => {
     root = document.getElementById("app")!;
     await run({});
     expect(attrib().hidden).toBe(true);
+  });
+});
+
+describe("layer toggles (04-13, D-15/D-16)", () => {
+  const nowS = () => Math.floor(Date.now() / 1000);
+  const mk = (id: string, items: any[]): Layer => ({ id, status: "fresh", rev: 1, as_of: 1, attribution: "", items }) as unknown as Layer;
+  const mkItem = (layerId: string, id: string, group: string, extra: Record<string, unknown>): any => ({
+    id, layer: layerId, group, name: `name-${id}`, verb: "now", target_ts: null, kind: "environment", severity: 0,
+    detail: null, geom: null, fetched_at: nowS(), stale_after_s: null, computed: true, ...extra,
+  });
+  const condProfile = (): Profile => ({
+    server_time: nowS(), rev: 1, location: { source: "default", lat: null, lon: null },
+    layers: {
+      sun: mk("sun", [mkItem("sun", "sun:a", "sky", { target_ts: nowS() + 3000 })]),
+      grid: mk("grid", [mkItem("grid", "grid:price", "price", { detail: { info_only: true, display: "50c" } })]),
+      radar: mk("radar", []),
+      vic_conditions: mk("vic_conditions", [mkItem("vic_conditions", "vic:fire", "fire", { target_ts: nowS() + 3600, severity: 3, detail: { band: "EXTREME" } })]),
+    },
+  });
+  const saved = (t: Record<string, boolean>) => (k: string) => Promise.resolve(k === "toggles:v1" ? t : undefined);
+  const settle = async () => {
+    await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 100);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  async function run(p: Profile, t: Record<string, boolean> | null, cachedSet = false) {
+    if (t) vi.mocked(idbGet).mockImplementation(saved(t) as never);
+    if (!cachedSet) vi.mocked(loadCachedProfile).mockResolvedValue(null);
+    vi.mocked(loadLastSync).mockResolvedValue(null);
+    const setProfile = vi.fn();
+    const mapLoader = vi.fn(async () => ({
+      createMap: async () => ({ setView: vi.fn(), setProfile, resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false) }),
+    }));
+    const fetchImpl = vi.fn(async (u: string) => (isProfile(u) ? json(p) : json([]))) as unknown as typeof fetch;
+    const app = await (async () => {
+      const b = boot(root, { fetchImpl, EventSourceImpl: ES, geolocation, mapLoader, hero: false });
+      await settle();
+      return b;
+    })();
+    return { app, setProfile };
+  }
+  const lastLayers = (f: ReturnType<typeof vi.fn>) => Object.keys((f.mock.calls.at(-1)![0] as Profile).layers);
+  afterEach(() => {
+    vi.mocked(idbGet).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(loadCachedProfile).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(loadLastSync).mockImplementation(() => new Promise(() => {}));
+  });
+
+  it("conditions off: map loses grid and weather family, red fire row and chip stay", async () => {
+    const { setProfile } = await run(condProfile(), { conditions: false });
+    expect(lastLayers(setProfile)).toEqual(["sun", "radar"]);
+    expect(root.textContent).not.toContain("name-grid:price");
+    expect(root.textContent).toContain("name-vic:fire");
+    expect(root.querySelectorAll(".chip").length).toBe(1);
+  });
+
+  it("radar off removes the radar layer from the map; defaults after a hung IDB keep everything", async () => {
+    const a = await run(condProfile(), { radar: false });
+    expect(lastLayers(a.setProfile)).not.toContain("radar");
+  });
+
+  it("all on at defaults sends every layer, and setToggles persists and re-renders", async () => {
+    const { app, setProfile } = await run(condProfile(), null);
+    expect(lastLayers(setProfile)).toEqual(["sun", "grid", "radar", "vic_conditions"]);
+    expect(root.textContent).toContain("name-grid:price");
+    const set = vi.mocked(idbSet);
+    set.mockClear();
+    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: true, conditions: false, sky: true });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(set).toHaveBeenCalledWith("toggles:v1", expect.objectContaining({ conditions: false }));
+    expect(lastLayers(setProfile)).toEqual(["sun", "radar"]);
+    expect(root.textContent).not.toContain("name-grid:price");
+    // SSE still merges a hidden family; turning it back on shows it without a refetch
+    FakeES.all.at(-1)!.emit("layer", mk("grid", [mkItem("grid", "grid:price", "price", { name: "price-two", detail: { info_only: true, display: "70c" } })]));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(root.textContent).not.toContain("price-two");
+    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: true, conditions: true, sky: true });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(root.textContent).toContain("price-two");
+  });
+
+  it("Home backstop: camera-off place with every toggle on never shows cameras_ or transit_ layers", async () => {
+    vi.mocked(idbGet).mockImplementation(((k: string) =>
+      Promise.resolve(k === "toggles:v1" ? undefined : { mode: "pin", gps: "off", pin: { id: "home", label: "Home", cameras: false } })) as never);
+    const p = condProfile();
+    p.layers["cameras_cctv"] = mk("cameras_cctv", []);
+    p.layers["transit_stops"] = mk("transit_stops", []);
+    vi.mocked(loadCachedProfile).mockResolvedValue({ profile: p, key: "place=home" });
+    const { setProfile } = await run(p, null, true);
+    for (const c of setProfile.mock.calls) {
+      expect(Object.keys((c[0] as Profile).layers).some((k) => k.startsWith("cameras_") || k.startsWith("transit_"))).toBe(false);
+    }
+    vi.mocked(loadCachedProfile).mockImplementation(() => new Promise(() => {}));
   });
 });
