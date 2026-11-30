@@ -56,6 +56,13 @@ def test_band():
     assert got == ["Low", "Moderate", "High", "Very high", "Extreme"]
 
 
+def test_severity_table():
+    from shinigami.providers.arpansa import SEVERITY
+
+    got = [SEVERITY[band(x)] for x in (2.9, 5.9, 6, 8, 11)]
+    assert got == [("LOW", 0), ("MODERATE", 0), ("HIGH", 1), ("VERY HIGH", 1), ("EXTREME", 3)]
+
+
 @respx.mock
 async def test_refresh_and_query(tmp_path):
     respx.get(URL).respond(200, content=make_xml())
@@ -68,6 +75,7 @@ async def test_refresh_and_query(tmp_path):
     assert item.name == "UV index now" and item.group == "uv_now" and item.verb == "now"
     assert item.target_ts is None and item.kind == "environment"
     assert item.detail["display"] == "6.9 · High"
+    assert item.severity == 1 and item.detail["band"] == "HIGH"
     assert layer.as_of == SYN_TS and item.stale_after_s == 1800
     assert p.query(ctx, 0, 0, SYN_TS + 1801).status == "stale"
 

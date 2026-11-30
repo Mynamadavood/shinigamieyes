@@ -24,6 +24,7 @@ from shinigami.providers.transit import (
     TransitVehiclesProvider,
 )
 from shinigami.providers.uv_window import UvWindowProvider
+from shinigami.providers.vic_conditions import VicConditionsProvider
 from shinigami.providers.weather import WeatherProvider
 from shinigami.runtime import EventBus, Runtime
 from shinigami.settings import Settings, get_settings
@@ -60,6 +61,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         ArpansaUvProvider(),
         UvWindowProvider(),
         WeatherProvider(),
+        VicConditionsProvider(),
         CctvCameraProvider(cameras),
         RoadCameraProvider(cameras),
         TransitStopsProvider(transit),

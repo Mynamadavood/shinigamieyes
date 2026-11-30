@@ -38,6 +38,15 @@ def band(index: float) -> str:
     return "Extreme"
 
 
+SEVERITY = {
+    "Low": ("LOW", 0),
+    "Moderate": ("MODERATE", 0),
+    "High": ("HIGH", 1),
+    "Very high": ("VERY HIGH", 1),
+    "Extreme": ("EXTREME", 3),
+}
+
+
 class ArpansaUvProvider(Provider):
     meta = ProviderMeta(
         id="uv_now",
@@ -70,6 +79,7 @@ class ArpansaUvProvider(Provider):
         payload, _ = row
         ts = float(payload["utc_ts"])
         idx = float(payload["index"])
+        word, severity = SEVERITY[band(idx)]
         item = Item(
             id="uv_now:melbourne",
             layer="uv_now",
@@ -78,8 +88,13 @@ class ArpansaUvProvider(Provider):
             verb="now",
             target_ts=None,
             kind="environment",
-            severity=0,
-            detail={"display": f"{idx:g} · {band(idx)}", "index": idx, "station": STATION},
+            severity=severity,
+            detail={
+                "display": f"{idx:g} · {band(idx)}",
+                "index": idx,
+                "station": STATION,
+                "band": word,
+            },
             fetched_at=ts,
             stale_after_s=STALE_AFTER_S,
         )
