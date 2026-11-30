@@ -206,7 +206,7 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans:** 7/16 plans executed
+**Plans:** 9/16 plans executed
 
 Plans:
 **Wave 1**
@@ -227,8 +227,8 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 04-08-PLAN.md — Grid slice: nemweb price/demand/rooftop, OpenElectricity mix with fallback, OE key seam (wave 4)
-- [ ] 04-09-PLAN.md — Ranking slice (render): 3-row strip in the peeked drawer, divider, slot-1 red, info/link rows (wave 4)
+- [x] 04-08-PLAN.md — Grid slice: nemweb price/demand/rooftop, OpenElectricity mix with fallback, OE key seam (wave 4)
+- [x] 04-09-PLAN.md — Ranking slice (render): 3-row strip in the peeked drawer, divider, slot-1 red, info/link rows (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 7/16 | In Progress|  |
+| 4. Environment, Grid/Water and Ranking | 9/16 | In Progress|  |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
