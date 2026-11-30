@@ -206,7 +206,7 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans:** 5/16 plans executed
+**Plans:** 7/16 plans executed
 
 Plans:
 **Wave 1**
@@ -222,8 +222,8 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 04-05-PLAN.md — Conditions sheet opened from chips and weather readout (wave 3)
-- [ ] 04-06-PLAN.md — Air quality slice: Open-Meteo CAMS -> EPA bands, EPA key seam, health (wave 3)
+- [x] 04-05-PLAN.md — Conditions sheet opened from chips and weather readout (wave 3)
+- [x] 04-06-PLAN.md — Air quality slice: Open-Meteo CAMS -> EPA bands, EPA key seam, health (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 5/16 | In Progress|  |
+| 4. Environment, Grid/Water and Ranking | 7/16 | In Progress|  |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
