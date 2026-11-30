@@ -25,6 +25,20 @@ describe("cornerRows transit", () => {
   });
 });
 
+describe("cornerRows env exclusions", () => {
+  const mk = (extra: Record<string, unknown>) => ({ item: extra as unknown as RowVM["item"] });
+  it("excludes info_only and sev 3 rows, keeps rain", () => {
+    const out = cornerRows([
+      row("price", 120, mk({ detail: { info_only: true } })),
+      row("fire", 10, mk({ severity: 3 })),
+      row("sun", 1800),
+      row("rain", 900, { countdownText: "~30 min", ...mk({ layer: "weather", detail: { kind: "rain_start" } }) }),
+    ]);
+    expect(out.map((r) => r.id)).toEqual(["rain", "sun"]);
+    expect(out[0].countdownText).toBe("~30 min");
+  });
+});
+
 describe("Readouts", () => {
   it("renders name/countdown, urgent class, in-place update, aria once a minute", () => {
     const l = document.createElement("div");
