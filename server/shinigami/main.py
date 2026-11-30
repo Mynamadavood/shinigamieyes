@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 
 from shinigami.api import geocode, health, places, profile, stream, suggest, tiles
+from shinigami.api import radar as radar_api
 from shinigami.cameras_store import CameraStore
 from shinigami.places import load_places
 from shinigami.providers.air import AirProvider
@@ -18,6 +19,7 @@ from shinigami.providers.arpansa import ArpansaUvProvider
 from shinigami.providers.base import ProviderContext
 from shinigami.providers.cameras import CctvCameraProvider, RoadCameraProvider
 from shinigami.providers.grid import GridProvider
+from shinigami.providers.radar import RadarProvider
 from shinigami.providers.sun import SunProvider
 from shinigami.providers.transit import (
     TransitDeparturesProvider,
@@ -61,6 +63,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     air = AirProvider(settings.epa_api_key.get_secret_value() if settings.epa_api_key else None)
     oe_key = settings.openelectricity_api_key
     grid = GridProvider(oe_key.get_secret_value() if oe_key else None)
+    radar = RadarProvider()
     providers = [
         SunProvider(),
         ArpansaUvProvider(),
@@ -69,6 +72,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         VicConditionsProvider(),
         air,
         grid,
+        radar,
         CctvCameraProvider(cameras),
         RoadCameraProvider(cameras),
         TransitStopsProvider(transit),
@@ -126,6 +130,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.transit = transit
     app.state.air = air
     app.state.grid = grid
+    app.state.radar = radar
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 
@@ -154,6 +159,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.include_router(stream.router)
     app.include_router(suggest.router)
     app.include_router(tiles.router)
+    app.include_router(radar_api.router)
 
     if settings.static_dir.is_dir():
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="static")

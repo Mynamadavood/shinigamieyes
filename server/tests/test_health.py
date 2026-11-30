@@ -127,3 +127,7 @@ async def test_sse_probe_bounded(client):
 async def test_health_grid_default(client):
     body = (await client.get("/api/health")).json()
     assert body["grid"] == {"age_s": None, "mix_source": None, "oe_key": False}
+
+
+async def test_health_radar_age(client):
+    assert (await client.get("/api/health")).json()["radar"] == {"age_s": None}
