@@ -20,6 +20,7 @@ async def health(request: Request) -> dict:
     age_days = None
     if cams.loaded and cams.built_at is not None:
         age_days = max(0, int((now - cams.built_at) // 86400))
+    air = request.app.state.air
     transit = request.app.state.transit
     tstore = transit.store
     t_age = None
@@ -37,6 +38,7 @@ async def health(request: Request) -> dict:
             "ptv": transit.ptv_state,
             "live_age_s": live_age,
         },
+        "air": {"source": air.source_name, "epa": air.epa_state},
     }
 
 

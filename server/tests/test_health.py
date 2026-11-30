@@ -21,6 +21,23 @@ async def test_health_payload(client):
     }
 
 
+async def test_health_air_default(client):
+    body = (await client.get("/api/health")).json()
+    assert body["air"] == {"source": "model", "epa": "no_key"}
+
+
+async def test_health_air_with_key_never_leaks(settings, monkeypatch):
+    monkeypatch.setenv("EPA_API_KEY", "FAKE-EPA-KEY")
+    paths = {k: getattr(settings, k) for k in type(settings).model_fields if k.endswith(("_dir", "_path"))}
+    keyed = type(settings)(**paths, ptv_devid=None, ptv_key=None)  # epa key comes from the env alias
+    assert keyed.epa_api_key.get_secret_value() == "FAKE-EPA-KEY"
+    app = create_app(keyed, start_runtime=False)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get("/api/health")
+    assert r.json()["air"]["epa"] in ("idle", "ok", "error")
+    assert "FAKE-EPA-KEY" not in r.text
+
+
 async def test_health_reports_camera_store(settings):
     # Review WR-S8: verify.sh needs to tell a loaded dataset from pending layers.
     import json

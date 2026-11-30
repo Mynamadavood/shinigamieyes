@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     ptv_key: SecretStr | None = Field(
         None, validation_alias=AliasChoices("PTV_KEY", "SHINIGAMI_PTV_KEY")
     )
+    # EPA Victoria key (D-17): optional; selects the EPA air source when set.
+    epa_api_key: SecretStr | None = Field(
+        None, validation_alias=AliasChoices("EPA_API_KEY", "SHINIGAMI_EPA_API_KEY")
+    )
     contact_email: str = ""
     default_lat: float = -37.8136
     default_lon: float = 144.9631

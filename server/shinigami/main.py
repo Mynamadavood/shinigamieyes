@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from shinigami.api import geocode, health, places, profile, stream, suggest, tiles
 from shinigami.cameras_store import CameraStore
 from shinigami.places import load_places
+from shinigami.providers.air import AirProvider
 from shinigami.providers.arpansa import ArpansaUvProvider
 from shinigami.providers.base import ProviderContext
 from shinigami.providers.cameras import CctvCameraProvider, RoadCameraProvider
@@ -56,12 +57,14 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         settings.ptv_devid.get_secret_value() if settings.ptv_devid else None,
         settings.ptv_key.get_secret_value() if settings.ptv_key else None,
     )
+    air = AirProvider(settings.epa_api_key.get_secret_value() if settings.epa_api_key else None)
     providers = [
         SunProvider(),
         ArpansaUvProvider(),
         UvWindowProvider(),
         WeatherProvider(),
         VicConditionsProvider(),
+        air,
         CctvCameraProvider(cameras),
         RoadCameraProvider(cameras),
         TransitStopsProvider(transit),
@@ -117,6 +120,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.providers = providers
     app.state.cameras = cameras
     app.state.transit = transit
+    app.state.air = air
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 
