@@ -206,7 +206,7 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans:** 12/16 plans executed
+**Plans:** 14/16 plans executed
 
 Plans:
 **Wave 1**
@@ -238,8 +238,8 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 04-12-PLAN.md — Water slice: CT probe checkpoint, then provider or fail-soft link-out (wave 6)
-- [ ] 04-14-PLAN.md — Toggles slice (UI): layers button and sheet (wave 6)
+- [x] 04-12-PLAN.md — Water slice: CT probe checkpoint, then provider or fail-soft link-out (wave 6)
+- [x] 04-14-PLAN.md — Toggles slice (UI): layers button and sheet (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 12/16 | In Progress|  |
+| 4. Environment, Grid/Water and Ranking | 14/16 | In Progress|  |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
