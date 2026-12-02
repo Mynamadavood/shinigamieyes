@@ -156,6 +156,55 @@ hud10_checks() {
   if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'signature=|devid|timetableapi'; then fail transit_no_secrets "key material pattern in health/profile"
   else pass transit_no_secrets; fi
 
+  # Phase 4 (D-17, D-22, D-23): environment layers, radar route, key hygiene. Never print bodies.
+  local lid miss="" rpath rhdr rcode gage wstate asrc
+  for lid in weather air vic_conditions radar grid water; do
+    if ! printf '%s' "$tbody" | gq "\"$lid\""; then miss="$lid"; break; fi
+  done
+  if [ -z "$miss" ]; then pass env_layers; else fail env_layers "layer $miss missing from profile"; fi
+
+  rpath="$(printf '%s' "$tbody" | sed -n 's/.*\(\/api\/radar\/[0-9]\{12\}\.png\).*/\1/p')"
+  if [ -z "$rpath" ]; then skip radar_image "no radar frame yet"
+  else
+    rhdr="$(curl -s -D - -o /dev/null --max-time 10 "$base$rpath" 2>/dev/null | tr -d '\r' || true)"
+    if printf '%s' "$rhdr" | gq -E '^HTTP/[0-9.]+ 200' \
+      && printf '%s' "$rhdr" | gq -iE '^content-type: *image/png' \
+      && printf '%s' "$rhdr" | gq -iE '^cache-control:.*immutable'; then pass radar_image
+    else fail radar_image "radar frame not 200 image/png immutable"; fi
+  fi
+
+  code="$(http_code "$base/api/radar/000000000000.png")"
+  rcode="$(http_code "$base/api/radar/..%2Fetc%2Fpasswd.png")"
+  if { [ "$code" = "404" ] || [ "$code" = "422" ]; } && { [ "$rcode" = "404" ] || [ "$rcode" = "422" ]; }; then pass radar_route_404
+  else fail radar_route_404 "unknown frame HTTP $code, traversal HTTP $rcode"; fi
+
+  if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'https?://[^" ]*(bom\.gov\.au|open-meteo\.com|nemweb|aemo\.com|openelectricity|melbournewater|emergency\.vic)'; then
+    fail env_no_third_party "third-party upstream URL in health/profile"
+  else pass env_no_third_party; fi
+
+  if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'EPA_API_KEY|OPENELECTRICITY_API_KEY|Bearer '; then
+    fail env_no_secrets "key material pattern in health/profile"
+  else pass env_no_secrets; fi
+
+  gage="$(printf '%s' "$hbody" | sed -n 's/.*"grid" *: *{[^}]*"age_s" *: *\([0-9][0-9]*\).*/\1/p')"
+  if [ -z "$gage" ]; then fail grid_fresh "health has no grid age"
+  elif [ "$gage" -gt 900 ]; then fail grid_fresh "grid is ${gage}s old"
+  else pass "grid_fresh age=${gage}s"; fi
+
+  wstate="$(printf '%s' "$hbody" | sed -n 's/.*"water" *: *{[^}]*"state" *: *"\([a-z_]*\)".*/\1/p')"
+  case "$wstate" in
+    ok) pass water_state ;;
+    unavailable) skip water_state "Melbourne Water link-out (D-23)" ;;
+    error) fail water_state "water state error" ;;
+    *) fail water_state "health has no water state" ;;
+  esac
+
+  asrc="$(printf '%s' "$hbody" | sed -n 's/.*"air" *: *{[^}]*"source" *: *"\([a-z_]*\)".*/\1/p')"
+  case "$asrc" in
+    model|epa) pass air_source ;;
+    *) fail air_source "air source '${asrc}'" ;;
+  esac
+
   code="$(http_code "$base/api/places")"
   local lines="" line pid nocam_ids="" cam_ids="" bad=""
   if [ "$code" = "200" ]; then
