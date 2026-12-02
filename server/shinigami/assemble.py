@@ -36,9 +36,11 @@ def assemble_profile(
         # above; every other provider sees the 0.1 degree cell centre, so a future provider
         # that echoes geometry, a distance or a bearing cannot reveal the place.
         qlat, qlon = (lat, lon) if (not pin or p.meta.exact_location_only) else (cell.lat, cell.lon)
+        failed = False
         try:
             layer = p.query(ctx, qlat, qlon, now)
         except Exception as exc:  # noqa: BLE001 - a failing provider must not break the profile
+            failed = True
             # log provider id and exception type only, never coordinates
             log.warning("provider %s failed: %s", p.meta.id, type(exc).__name__)
             layer = Layer(
@@ -52,7 +54,9 @@ def assemble_profile(
         layers[layer.id] = layer
         if (
             p.meta.tier == "on_demand"
-            and layer.status in ("pending", "stale")
+            # a query that raised usually means an unreadable cached row (e.g. an older
+            # payload shape); refetching overwrites it instead of staying in error forever
+            and (failed or layer.status in ("pending", "stale"))
             and ctx.runtime is not None
         ):
             try:

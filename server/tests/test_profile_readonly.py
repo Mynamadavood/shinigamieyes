@@ -154,3 +154,16 @@ def test_httpx_logger_is_warning():
     import shinigami.main  # noqa: F401
 
     assert logging.getLogger("httpx").level == logging.WARNING
+
+
+async def test_unreadable_cached_row_requests_refetch(app, client, fake_runtime):
+    # A row written by an older payload shape (e.g. {"temp": ...}) makes query() raise;
+    # the profile must still answer and ask the runtime to refetch that cell, not stick in error.
+    from shinigami.geo import snap_cell
+
+    cell = snap_cell(-37.8136, 144.9631)
+    app.state.ctx.store.put_layer("weather", cell.id, {"temp": 18.0}, app.state.ctx.clock())
+    r = await client.get("/api/profile", params={"lat": -37.8136, "lon": 144.9631})
+    assert r.status_code == 200
+    assert r.json()["layers"]["weather"]["status"] == "error"
+    assert ("weather", cell) in fake_runtime.requests
