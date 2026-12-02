@@ -61,4 +61,9 @@
   <symbol id="pointer" viewBox="0 0 24 24">
     <path d="M12 3L4 21h16z" fill="currentColor"/>
   </symbol>
+  <symbol id="layers" viewBox="0 0 24 24">
+    <path d="M4 7l8-3 8 3-8 3z"/>
+    <path d="M4 12l8 3 8-3"/>
+    <path d="M4 17l8 3 8-3"/>
+  </symbol>
 </svg>

@@ -24,7 +24,8 @@ import { ConditionsSheet } from "./ui/conditions-sheet";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
 import { chipsFor } from "./chips";
-import { DEFAULT_TOGGLES, applyToggles, loadToggles, rowVisible, saveToggles, visibleChips } from "./toggles";
+import { LayersSheet } from "./ui/layers-sheet";
+import { DEFAULT_TOGGLES, FAMILIES, applyToggles, loadToggles, rowVisible, saveToggles, visibleChips } from "./toggles";
 import type { Toggles } from "./toggles";
 import { ChipsRow } from "./ui/chips-row";
 import { mountHero, shouldPlayHero } from "./ui/hero";
@@ -219,7 +220,18 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     setToggles: (t) => applyToggleChange(t),
   };
 
-  const strip = new LocationStrip(slots.locationSlot, () => sheet.open());
+  const layersSheet = new LayersSheet(document.body, {
+    reducedMotion,
+    onChange: (t) => {
+      applyToggleChange(t);
+      strip.setSomeOff(FAMILIES.some((f) => !t[f]));
+    },
+  });
+  const strip: LocationStrip = new LocationStrip(
+    slots.locationSlot,
+    () => sheet.open(),
+    () => layersSheet.open(toggles, strip.layersButton),
+  );
   const sheet: LocationSheet = new LocationSheet(root, {
     onGps: () => loc.useGps(),
     onPlace: (pl) => loc.usePlace(pl),
@@ -338,6 +350,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     [null, null, undefined, DEFAULT_TOGGLES] as [CachedProfile | null, number | null, LocationState | undefined, Toggles],
   );
   toggles = { ...loadedToggles };
+  strip.setSomeOff(FAMILIES.some((f) => !toggles[f]));
   conn.seedSync(lastSync);
   // WR-W4: only adopt a cached profile fetched for the location being restored; a profile for
   // another place must never show under this one's label or have its frames merged into it

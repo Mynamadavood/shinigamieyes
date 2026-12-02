@@ -60,3 +60,19 @@ describe("LayersSheet", () => {
     }
   });
 });
+
+describe("LocationStrip layers button", () => {
+  it("sits before PIN and flags hidden layers", async () => {
+    const { LocationStrip } = await import("./location-strip");
+    const slot = document.createElement("div");
+    const onLayers = vi.fn();
+    const strip = new LocationStrip(slot, () => {}, onLayers);
+    expect(strip.layersButton.nextElementSibling).toBe(strip.pinButton);
+    expect(strip.layersButton.getAttribute("aria-label")).toBe("Layers");
+    strip.setSomeOff(true);
+    expect(strip.layersButton.classList.contains("some-off")).toBe(true);
+    expect(strip.layersButton.getAttribute("aria-label")).toBe("Layers, some hidden");
+    strip.layersButton.click();
+    expect(onLayers).toHaveBeenCalled();
+  });
+});
