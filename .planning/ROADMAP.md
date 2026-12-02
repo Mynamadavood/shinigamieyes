@@ -9,7 +9,7 @@ v1 = City mode: a private, Tailscale-only iPhone PWA that profiles Melbourne aro
 - [x] **Phase 1: Foundation and Flat HUD Slice** - Installable Tailscale-only PWA showing a cached-first, ticking list of sun and UV items at your location (completed 2026-11-06)
 - [x] **Phase 2: 3D Map, Hero and Surveillance** - Dark tilted 3D map with floating tags, info cards, hero activation, and CCTV/road-camera layer (completed 2026-11-11)
 - [x] **Phase 3: Transit** - Nearest PTV stops, live departures, approaching vehicles and disruptions (completed 2026-11-17)
-- [ ] **Phase 4: Environment, Grid/Water and Ranking** - Weather/rain, air, fire danger, pollen, grid and water, plus the ranked "next" strip, chips and layer toggles
+- [x] **Phase 4: Environment, Grid/Water and Ranking** - Weather/rain, air, fire danger, pollen, grid and water, plus the ranked "next" strip, chips and layer toggles (completed 2026-12-02)
 - [ ] **Phase 5: Hazards, Sky and Bay** - Emergency incidents with pre-empting banner, planes, ISS/satellite passes and ships
 - [ ] **Phase 6: Context and Coverage** - Heritage/Wikipedia, towers, City of Melbourne CBD data, listen-in link-outs, out-of-coverage handling
 - [ ] **Phase 7: Prewarm, Polish and Hardening** - Shortcut prewarm, glitch effects, Sources screen, soak-tested and backed up
@@ -206,7 +206,7 @@ Plans:
   3. A "next" strip shows the 3-4 most urgent items ranked by urgency, relevance and severity, and map tags stay within budget
   4. David can toggle layers on and off and the choice persists after relaunch
 
-**Plans:** 15/16 plans executed
+**Plans:** 16/16 plans complete
 
 Plans:
 **Wave 1**
@@ -247,7 +247,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 04-16-PLAN.md — Push checkpoint, deploy over ssh shinigami, verify, device UAT incl. radar calibration (wave 8)
+- [x] 04-16-PLAN.md — Push checkpoint, deploy over ssh shinigami, verify, device UAT incl. radar calibration (wave 8)
 
 **UI hint**: yes
 
@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 15/16 | In Progress|  |
+| 4. Environment, Grid/Water and Ranking | 16/16 | Complete   | 2026-12-02 |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
