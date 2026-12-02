@@ -131,3 +131,7 @@ async def test_health_grid_default(client):
 
 async def test_health_radar_age(client):
     assert (await client.get("/api/health")).json()["radar"] == {"age_s": None}
+
+
+async def test_health_water_default(client):
+    assert (await client.get("/api/health")).json()["water"] == {"state": "ok", "age_s": None}

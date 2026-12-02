@@ -31,6 +31,8 @@ async def health(request: Request) -> dict:
     grid_age = None if grid.last_ts is None else max(0, int(now - grid.last_ts))
     radar = request.app.state.radar
     radar_age = None if radar.last_ts is None else max(0, int(now - radar.last_ts))
+    water = request.app.state.water
+    water_age = None if water.last_ts is None else max(0, int(now - water.last_ts))
     return {
         "status": "ok",
         "version": settings.version,
@@ -45,6 +47,7 @@ async def health(request: Request) -> dict:
         "air": {"source": air.source_name, "epa": air.epa_state},
         "grid": {"age_s": grid_age, "mix_source": grid.mix_source, "oe_key": grid.has_key},
         "radar": {"age_s": radar_age},
+        "water": {"state": water.state, "age_s": water_age},
     }
 
 

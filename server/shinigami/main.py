@@ -29,6 +29,7 @@ from shinigami.providers.transit import (
 )
 from shinigami.providers.uv_window import UvWindowProvider
 from shinigami.providers.vic_conditions import VicConditionsProvider
+from shinigami.providers.water import WaterProvider
 from shinigami.providers.weather import WeatherProvider
 from shinigami.runtime import EventBus, Runtime
 from shinigami.settings import Settings, get_settings
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     oe_key = settings.openelectricity_api_key
     grid = GridProvider(oe_key.get_secret_value() if oe_key else None)
     radar = RadarProvider()
+    water = WaterProvider()  # probe 04-12: usable; WaterProvider(enabled=False) is link-out only
     providers = [
         SunProvider(),
         ArpansaUvProvider(),
@@ -73,6 +75,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         air,
         grid,
         radar,
+        water,
         CctvCameraProvider(cameras),
         RoadCameraProvider(cameras),
         TransitStopsProvider(transit),
@@ -131,6 +134,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.air = air
     app.state.grid = grid
     app.state.radar = radar
+    app.state.water = water
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 

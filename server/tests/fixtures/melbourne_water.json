@@ -1,0 +1,20 @@
+{
+  "date": "2026-11-30",
+  "comparedToDate": "2025-11-30",
+  "waterStorageLevels": {
+    "waterStorageTotals": {
+      "percentageFull": 78.4,
+      "percentageCapacityChangeBetweenDates": 1.5,
+      "currentCapacity": 1420.6,
+      "capacityChangeBetweenDates": 27.1,
+      "totalCapacity": 1812.0
+    },
+    "catchmentStorageLevels": {"catchments": [{"name": "Synthetic A"}]}
+  },
+  "rainfallLevels": {},
+  "flowLevels": {},
+  "waterUseLevels": {},
+  "todaysDate": true,
+  "dateGreaterThanLatestDateInRepository": false,
+  "todaysDataAvailable": true
+}
