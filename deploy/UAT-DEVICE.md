@@ -131,3 +131,16 @@ Device re-check after the review fixes (pending, David):
 - [x] Edge pointers (CR-W1, WR-W5): pan away from a stop; an arrow appears at the edge, points the right way, hides while a sheet is open, and tapping it returns to the stop. Pass (David, iPhone, 2026-11-18).
 - [~] Vehicle fade (WR-W4): a vehicle whose position is over about 2 minutes old fades. Inconclusive: David tried the Airplane Mode test and could not tell whether markers faded. Covered by unit tests only; accepted as a minor visual.
 - [ ] Optional: a real-position bus marker (not estimated) has been seen. Not reported.
+
+## Gate 5: Phase 4 environment, grid/water and ranking (plan 04-16)
+
+Automated pre-check (2026-12-02, after deploy of b6918ee):
+
+- GitHub had two cloud-session PRs with a smaller Phase 4; David chose to merge and keep the full local Phase 4 (merge commit b6918ee). CI on b6918ee: success.
+- Local verify (in CT 110): `{"mode":"local","pass":39,"fail":0,"skip":0}`. New checks pass: `env_layers`, `radar_image`, `radar_route_404`, `env_no_third_party`, `env_no_secrets`, `grid_fresh`, `water_state`, `air_source`.
+- Remote verify (dev PC over tailnet): `{"mode":"remote","pass":35,"fail":0,"skip":0}`.
+- Health: air `model` (EPA no key), grid mix from OpenElectricity (keyless) and fresh, radar frame about 6 min old, water `ok`, PTV `ok`.
+
+Device check: pending (David, iPhone), including radar alignment via `#radarcal`.
+
+Go / No-go: PENDING
