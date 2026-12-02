@@ -6,13 +6,13 @@ Drafted 2026-11-05 from the project research. Portal pages change. Where a step 
 
 | # | Key | Blocks | Lead time | Status |
 |---|-----|--------|-----------|--------|
-| 1 | Vic GTFS-Realtime | Phase 3 (live transit) | Usually instant (verify) | ☐ |
-| 2 | PTV Timetable API v3 | Phase 3 (disruptions, departures) | Days to weeks (manual email) | ☐ |
-| 3 | EPA Victoria | Phase 4 (air quality) | Usually instant (verify) | ☐ |
-| 4 | OpenElectricity | Phase 4 (grid) | Waitlisted | ☐ |
+| 1 | Vic GTFS-Realtime | Optional (Phase 3 shipped on PTV alone) | Usually instant (verify) | skipped |
+| 2 | PTV Timetable API v3 | Phase 3 (disruptions, departures) | Days to weeks (manual email) | ☑ live on CT 110 |
+| 3 | EPA Victoria | Phase 4 (air quality; keyless model fallback live) | Usually instant (verify) | ☐ apply now |
+| 4 | OpenElectricity | Phase 4 (grid mix; keyless fallback live) | Waitlisted | ☐ apply now |
 | 5 | aisstream.io | Phase 5 (ships) | Instant | ☐ |
 | 6 | VicEmergency official feed | Nothing (public feeds work) | Unknown | ☐ |
-| — | Tailscale setup | Phase 1 | 10 min | ☐ |
+| — | Tailscale setup | Phase 1 | 10 min | ☑ |
 
 ---
 
