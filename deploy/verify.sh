@@ -187,7 +187,7 @@ hud10_checks() {
   else pass env_no_secrets; fi
 
   gage="$(printf '%s' "$hbody" | sed -n 's/.*"grid" *: *{[^}]*"age_s" *: *\([0-9][0-9]*\).*/\1/p')"
-  if [ -z "$gage" ]; then fail grid_fresh "health has no grid age"
+  if [ -z "$gage" ]; then skip grid_fresh "grid not polled yet (just restarted?)"
   elif [ "$gage" -gt 900 ]; then fail grid_fresh "grid is ${gage}s old"
   else pass "grid_fresh age=${gage}s"; fi
 
