@@ -54,3 +54,40 @@ async def test_fake_credentials_never_surface(settings, transit_store_file, capl
     blob = " ".join(bodies) + " ".join(r.getMessage() for r in caplog.records)
     assert devid not in blob
     assert key not in blob and "signature" not in blob.lower() and "timetableapi" not in blob
+
+
+async def test_env_providers_never_log_or_leak(settings, caplog):
+    import httpx
+    import respx
+    from pydantic import SecretStr
+    from shinigami.geo import snap_cell
+    from shinigami.main import create_app
+
+    caplog.set_level(logging.DEBUG)
+    epa, oe = "fake-epa-key-0001", "fake-oe-key-0002"
+    s = settings.model_copy(
+        update={"epa_api_key": SecretStr(epa), "openelectricity_api_key": SecretStr(oe)}
+    )
+    app = create_app(s, start_runtime=False)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
+    lat, lon = -37.81234, 144.96321
+    cell = snap_cell(lat, lon)
+    ctx = app.state.ctx
+    with respx.mock(assert_all_called=False) as router:
+        router.route().mock(return_value=httpx.Response(200, json={}))
+        for p in app.state.providers:
+            try:
+                if p.meta.tier == "on_demand":
+                    await p.fetch_cell(ctx, cell)
+                elif p.meta.tier == "polled":
+                    await p.refresh(ctx)
+            except Exception:  # noqa: BLE001, S110  upstream failure shapes are not under test
+                pass
+    bodies = [
+        (await client.get("/api/profile", params={"lat": lat, "lon": lon})).text,
+        (await client.get("/api/health")).text,
+    ]
+    logs = " ".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))
+    assert "-37.81" not in logs and "144.96" not in logs and cell.id not in logs
+    blob = logs + " ".join(bodies)
+    assert epa not in blob and oe not in blob

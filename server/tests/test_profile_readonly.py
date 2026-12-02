@@ -55,6 +55,18 @@ async def test_no_outbound_and_latency(client, monkeypatch):
     assert p95 <= 0.050, f"p95 {p95 * 1000:.1f} ms"
 
 
+async def test_env_layers_present_and_no_upstream_in_profile(client):
+    import respx
+
+    with respx.mock(assert_all_called=False) as router:
+        route = router.route().mock(return_value=httpx.Response(500))
+        r = await client.get("/api/profile", params={"lat": -37.8136, "lon": 144.9631})
+    assert r.status_code == 200
+    assert route.call_count == 0
+    for lid in ("weather", "air", "vic_conditions", "radar", "grid", "water"):
+        assert lid in r.json()["layers"], lid
+
+
 async def test_cold_cell_pending_and_requests_fetch(client, fake_runtime, monkeypatch):
     from shinigami.geo import snap_cell
 

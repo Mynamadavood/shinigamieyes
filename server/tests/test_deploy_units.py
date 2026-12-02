@@ -54,7 +54,30 @@ def test_deploy_reexecs_itself_once_after_pull():
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
-@pytest.mark.parametrize("name", ["deploy.sh", "refresh-transit.sh"])
+@pytest.mark.parametrize("name", ["deploy.sh", "refresh-transit.sh", "verify.sh"])
 def test_deploy_scripts_parse(name):
     r = subprocess.run(["bash", "-n", str(DEPLOY / name)], capture_output=True, check=False)
     assert r.returncode == 0, r.stderr
+
+
+ENV_CHECKS = (
+    "env_layers",
+    "radar_image",
+    "radar_route_404",
+    "env_no_third_party",
+    "env_no_secrets",
+    "grid_fresh",
+    "water_state",
+    "air_source",
+)
+
+
+def test_verify_never_uses_grep_q():
+    # Phase 3 review: `| grep -q` under pipefail gives false FAILs/PASSes (SIGPIPE); use gq
+    assert "| grep -q" not in _text("verify.sh")
+
+
+def test_verify_has_env_checks():
+    sh = _text("verify.sh")
+    for name in ENV_CHECKS:
+        assert re.search(rf"\b(pass|fail|skip) \"?{name}\b", sh), name
