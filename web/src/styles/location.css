@@ -146,3 +146,61 @@
 .band.s1 { border-color: var(--c-blue); color: var(--c-text); }
 .band.s3 { background: var(--c-red-deep); border-color: var(--c-red); color: var(--c-on-red); }
 .band .dis-glyph { color: var(--c-on-red); }
+
+/* Phase 4 layers sheet */
+.switch-row { min-height: 64px; padding: var(--s-sm) var(--s-md); gap: var(--s-sm); }
+.switch-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.switch-desc { font-size: var(--fs-label); line-height: var(--lh-label); color: var(--c-dim); }
+.switch-state { font-size: var(--fs-label); font-weight: 700; color: var(--c-dim); }
+.switch-row[aria-checked="true"] .switch-state { color: var(--c-text); }
+.switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  border: var(--bw) solid var(--c-frame);
+  box-sizing: border-box;
+}
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: var(--switch-thumb);
+  height: var(--switch-thumb);
+  background: var(--c-dim);
+  transition: transform 120ms linear;
+}
+.switch-row[aria-checked="true"] .switch { border-color: var(--c-blue); }
+.switch-row[aria-checked="true"] .switch-thumb { background: var(--c-blue); transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) {
+  .switch-thumb { transition: none; }
+}
+
+/* Phase 4 layers button */
+.layers-btn {
+  position: relative;
+  flex: none;
+  width: var(--s-2xl);
+  height: var(--s-2xl);
+  margin-right: -1px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: var(--bw) solid var(--c-frame);
+  color: var(--c-blue);
+  cursor: pointer;
+}
+.layers-btn:active { background: var(--c-surface); }
+.layers-btn:focus-visible { outline: 2px solid var(--c-blue); outline-offset: -2px; }
+.layers-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
+.layers-btn.some-off::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 4px;
+  height: 4px;
+  background: var(--c-blue);
+}

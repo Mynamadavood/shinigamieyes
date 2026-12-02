@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_TOGGLES } from "../toggles";
+import { LAYERS_NOTE, LayersSheet } from "./layers-sheet";
+
+function setup() {
+  document.body.replaceChildren();
+  const opener = document.createElement("button");
+  document.body.append(opener);
+  const onChange = vi.fn();
+  const sheet = new LayersSheet(document.body, { reducedMotion: false, onChange });
+  sheet.open({ ...DEFAULT_TOGGLES }, opener);
+  const rows = Array.from(document.querySelectorAll<HTMLButtonElement>(".switch-row"));
+  return { opener, onChange, sheet, rows };
+}
+
+describe("LayersSheet", () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it("lists six switches in order with exact copy", () => {
+    const { rows } = setup();
+    const d = document.querySelector(".sheet")!;
+    expect(d.getAttribute("aria-label")).toBe("Layers");
+    expect(d.getAttribute("role")).toBe("dialog");
+    expect(document.querySelector(".sheet-title")!.textContent).toBe("LAYERS");
+    expect(rows.map((r) => r.querySelector(".switch-text")!.textContent)).toEqual([
+      "CamerasCCTV and road safety cameras",
+      "TransitStops, departures and disruptions",
+      "VehiclesLive tram and bus positions",
+      "RadarRain radar on the map",
+      "ConditionsChips, weather, rain, grid and water",
+      "SkySun times and UV",
+    ]);
+    for (const r of rows) {
+      expect(r.getAttribute("role")).toBe("switch");
+      expect(r.getAttribute("aria-checked")).toBe("true");
+      expect(r.querySelector(".switch-state")!.textContent).toBe("ON");
+    }
+    expect(document.querySelector(".sheet-message")!.textContent).toBe(LAYERS_NOTE);
+  });
+
+  it("flipping Conditions reports only that change", () => {
+    const { rows, onChange } = setup();
+    rows[4]!.click();
+    expect(rows[4]!.getAttribute("aria-checked")).toBe("false");
+    expect(rows[4]!.querySelector(".switch-state")!.textContent).toBe("OFF");
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_TOGGLES, conditions: false });
+    rows[4]!.click();
+    expect(onChange).toHaveBeenLastCalledWith(DEFAULT_TOGGLES);
+  });
+
+  it("closes on Escape, backdrop and Close, returning focus", () => {
+    for (const how of ["esc", "backdrop", "close"]) {
+      const { opener, sheet } = setup();
+      const bd = document.querySelector(".sheet-backdrop") as HTMLElement;
+      if (how === "esc") bd.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      else if (how === "backdrop") bd.click();
+      else (document.querySelector(".sheet > button:last-child") as HTMLElement).click();
+      expect(sheet.isOpen()).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    }
+  });
+});

@@ -77,4 +77,8 @@
   --o-radar: 0.5;
   --o-radar-old: 0.3;
   --c-radar-heavy: #A9C4D8; /* mirrored in server/shinigami/providers/radar.py ramp */
+  /* Phase 4 switches */
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-thumb: 16px;
 }
