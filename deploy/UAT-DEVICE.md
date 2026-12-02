@@ -141,6 +141,11 @@ Automated pre-check (2026-12-02, after deploy of b6918ee):
 - Remote verify (dev PC over tailnet): `{"mode":"remote","pass":35,"fail":0,"skip":0}`.
 - Health: air `model` (EPA no key), grid mix from OpenElectricity (keyless) and fresh, radar frame about 6 min old, water `ok`, PTV `ok`.
 
-Device check: pending (David, iPhone), including radar alignment via `#radarcal`.
+Device check (David, iPhone, 2026-12-02): most items passed on the first look. Two problems found and fixed the same day:
 
-Go / No-go: PENDING
+- Weather showed `unavailable`: rows saved by GitHub's earlier weather provider were unreadable and the server never refetched them. Fixed in 07cff2d (a raising query now requests a refetch); weather confirmed fresh for the CBD and all four saved places.
+- Bottom of the screen cluttered: the source-credits paragraph was unstyled, wrapped to ~7 lines and squeezed the strip rows out of the peeked drawer. Fixed in 6052609 (one dim line at peek, full text when open); confirmed on the live page.
+- Radar: overlay fine, `6m old` stamp shown; David reported it as fine ("chill"), taken as aligned.
+- Chips: none seen (none above normal at the time); explained, not a defect.
+
+Go / No-go: GO (David, 2026-12-02)
