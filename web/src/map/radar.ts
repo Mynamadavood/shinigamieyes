@@ -50,6 +50,7 @@ interface RadarMap {
   addSource(id: string, spec: unknown): unknown;
   addLayer(spec: unknown, before?: string): unknown;
   getSource(id: string): unknown;
+  getLayer(id: string): unknown;
   setPaintProperty(id: string, prop: string, v: unknown): unknown;
   setLayoutProperty(id: string, prop: string, v: unknown): unknown;
 }
@@ -75,6 +76,13 @@ export class RadarOverlay {
     const st = radarState(layer, nowMs, cal);
     this.stampEl.hidden = st.stamp === null;
     this.stampEl.textContent = st.stamp ?? "";
+    // a style reload drops the source: build it again rather than call into undefined (WR-06-W)
+    if (this.created && !this.map.getSource("radar")) {
+      this.created = false;
+      this.url = null;
+      this.opacity = null;
+      this.visible = null;
+    }
     if (st.show && st.url && st.coords) {
       if (!this.created) {
         this.map.addSource("radar", { type: "image", url: st.url, coordinates: st.coords, attribution: ATTRIBUTION });
@@ -85,7 +93,7 @@ export class RadarOverlay {
             source: "radar",
             paint: { "raster-opacity": st.opacity, "raster-fade-duration": 0, "raster-resampling": "nearest" },
           },
-          "buildings-3d",
+          this.map.getLayer("buildings-3d") ? "buildings-3d" : undefined,
         );
         this.created = true;
         this.url = st.url;

@@ -23,6 +23,19 @@ describe("startTicker", () => {
     stop();
   });
 
+  it("keeps ticking after a tick throws (WR-06-W)", () => {
+    let n = 0;
+    const fn = vi.fn(() => {
+      n++;
+      if (n === 2) throw new Error("boom");
+    });
+    const stop = startTicker(fn);
+    expect(() => vi.advanceTimersByTime(505)).toThrow("boom");
+    vi.advanceTimersByTime(2000);
+    expect(fn).toHaveBeenCalledTimes(4);
+    stop();
+  });
+
   it("ticks immediately on visibilitychange (visible), pageshow, focus", () => {
     const fn = vi.fn();
     const stop = startTicker(fn);

@@ -43,8 +43,19 @@ describe("RadarOverlay", () => {
       addSource: vi.fn(), addLayer: vi.fn(), setPaintProperty: vi.fn(), setLayoutProperty: vi.fn(),
       removeSource: vi.fn(), updateImage: vi.fn(),
       getSource() { return { updateImage: this.updateImage }; },
+      getLayer: vi.fn(() => ({})),
     };
   }
+  it("rebuilds after a style reload drops the source; no buildings layer adds on top (WR-06-W)", () => {
+    const m = fake();
+    const o = new RadarOverlay(m, document.createElement("div"));
+    o.update(layer(1), NOW);
+    m.getSource = () => undefined as never;
+    m.getLayer.mockReturnValue(undefined as never);
+    expect(() => o.update(layer(1, { url: "/api/radar/2.png" }), NOW)).not.toThrow();
+    expect(m.addSource).toHaveBeenCalledTimes(2);
+    expect(m.addLayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: "radar" }), undefined);
+  });
   it("creates once, swaps in place, dims, hides without removing the source", () => {
     const m = fake();
     const o = new RadarOverlay(m, document.createElement("div"));

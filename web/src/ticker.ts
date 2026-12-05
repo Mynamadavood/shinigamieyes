@@ -6,8 +6,11 @@ export function startTicker(onTick: (nowMs: number) => void): () => void {
 
   const schedule = () => {
     timer = setTimeout(() => {
-      onTick(nowMs());
-      schedule();
+      try {
+        onTick(nowMs());
+      } finally {
+        schedule(); // one throwing tick must not stop the ticker for good (WR-06-W)
+      }
     }, 1000 - (nowMs() % 1000) + 5);
   };
   const immediate = () => onTick(nowMs());

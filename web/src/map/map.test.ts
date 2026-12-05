@@ -894,10 +894,8 @@ describe("radar overlay", () => {
       const handle = (await createMap(mkDeps()))!;
       h.instance.emit("style.load");
       handle.setProfile(radarProfile(60, nowS() - 700));
-      expect(h.instance.addLayer).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "radar", paint: expect.objectContaining({ "raster-opacity": 0.5 }) }),
-        "buildings-3d",
-      );
+      const call = h.instance.addLayer.mock.calls.find((c: any[]) => c[0].id === "radar");
+      expect(call[0].paint["raster-opacity"]).toBe(0.5);
       handle.destroy();
     } finally {
       setOffset(0);
