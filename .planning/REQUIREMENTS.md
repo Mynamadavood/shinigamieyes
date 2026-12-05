@@ -25,9 +25,9 @@ Milestone v1 = City mode (no hardware). Each maps to one roadmap phase.
 - [x] **HUD-03**: On cold open, a hero "activation" screen shows the Shinigami eyes in blood red on black (≤1.5 s, skippable, plays over real loading, never delays data)
 - [x] **HUD-04**: The main view is a dark, tilted 3D map of David's surroundings in the Watch Dogs NetHack style (desaturated blue world, thin frame, extruded buildings)
 - [x] **HUD-05**: Items appear as floating icon + label tags on the map; tapping one opens an info card with its details
-- [ ] **HUD-06**: A "next" strip shows the 3–4 most urgent items, ranked by urgency × relevance × severity; map tags are capped to a budget so the screen stays readable
-- [ ] **HUD-07**: Slow-changing conditions (air, UV, fire danger, pollen) appear as colour-banded chips that escalate only when crossing a threshold
-- [ ] **HUD-08**: David can toggle individual layers on and off, and the choice persists
+- [x] **HUD-06**: A "next" strip shows the 3–4 most urgent items, ranked by urgency × relevance × severity; map tags are capped to a budget so the screen stays readable
+- [x] **HUD-07**: Slow-changing conditions (air, UV, fire danger, pollen) appear as colour-banded chips that escalate only when crossing a threshold
+- [x] **HUD-08**: David can toggle individual layers on and off, and the choice persists
 - [ ] **HUD-09**: Glitch effects fire only on state changes (never over resting text), and red is reserved for highlights/threats
 - [x] **HUD-10**: Map tiles, fonts and sprites are served from David's own server, so no third party learns his location
 - [ ] **HUD-11**: David can open a Sources screen showing each feed's status, last update time and attribution
@@ -42,12 +42,12 @@ Milestone v1 = City mode (no hardware). Each maps to one roadmap phase.
 
 ### Environment (ENV)
 
-- [ ] **ENV-01**: David can see current weather and a "rain in N min" / "rain ends in N min" countdown
-- [ ] **ENV-02**: David can see a rain radar overlay on the map (or a link-out if the radar source proves too costly)
-- [ ] **ENV-03**: David can see current air quality from the nearest EPA Victoria monitoring site
+- [x] **ENV-01**: David can see current weather and a "rain in N min" / "rain ends in N min" countdown
+- [x] **ENV-02**: David can see a rain radar overlay on the map (or a link-out if the radar source proves too costly)
+- [x] **ENV-03**: David can see current air quality from the nearest EPA Victoria monitoring site
 - [x] **ENV-04**: David can see the current UV index and a countdown to when UV protection is no longer needed
-- [ ] **ENV-05**: David can see today's fire danger rating for his district
-- [ ] **ENV-06**: David can see pollen level and thunderstorm asthma risk (best-effort source; falls back to VicEmergency thunderstorm-asthma warnings)
+- [x] **ENV-05**: David can see today's fire danger rating for his district
+- [x] **ENV-06**: David can see pollen level and thunderstorm asthma risk (best-effort source; falls back to VicEmergency thunderstorm-asthma warnings)
 - [x] **ENV-07**: David can see golden hour and blue hour countdowns for his location
 
 ### Hazards (HAZ)
@@ -72,8 +72,8 @@ Milestone v1 = City mode (no hardware). Each maps to one roadmap phase.
 - [ ] **CTX-01**: David can tap a nearby building to see its heritage listing and/or Wikipedia summary
 - [ ] **CTX-02**: David can see licensed radio transmitter sites (towers) near him with their carriers/licensees
 - [ ] **CTX-03**: In the CBD, David can see City of Melbourne pedestrian counts, parking bay availability, street trees (species, useful life) and development activity nearby
-- [ ] **CTX-04**: David can see Victoria's live grid generation mix, spot price (with countdown to the next interval) and rooftop solar share
-- [ ] **CTX-05**: David can see Melbourne Water storage levels
+- [x] **CTX-04**: David can see Victoria's live grid generation mix, spot price (with countdown to the next interval) and rooftop solar share
+- [x] **CTX-05**: David can see Melbourne Water storage levels
 - [ ] **CTX-06**: David can open listen-in links for nearby CFA/FRV dispatch (Broadcastify) and KiwiSDR receivers (link-out only, no proxying or recording)
 
 ## v2 Requirements
@@ -147,16 +147,16 @@ Set during roadmap creation (2026-11-05).
 | TRAN-02 | Phase 3 | Complete |
 | TRAN-03 | Phase 3 | Complete |
 | TRAN-04 | Phase 3 | Complete |
-| ENV-01 | Phase 4 | Pending |
-| ENV-02 | Phase 4 | Pending |
-| ENV-03 | Phase 4 | Pending |
-| ENV-05 | Phase 4 | Pending |
-| ENV-06 | Phase 4 | Pending |
-| CTX-04 | Phase 4 | Pending |
-| CTX-05 | Phase 4 | Pending |
-| HUD-06 | Phase 4 | Pending |
-| HUD-07 | Phase 4 | Pending |
-| HUD-08 | Phase 4 | Pending |
+| ENV-01 | Phase 4 | Complete |
+| ENV-02 | Phase 4 | Complete |
+| ENV-03 | Phase 4 | Complete |
+| ENV-05 | Phase 4 | Complete |
+| ENV-06 | Phase 4 | Complete |
+| CTX-04 | Phase 4 | Complete |
+| CTX-05 | Phase 4 | Complete |
+| HUD-06 | Phase 4 | Complete |
+| HUD-07 | Phase 4 | Complete |
+| HUD-08 | Phase 4 | Complete |
 | HAZ-01 | Phase 5 | Pending |
 | HAZ-02 | Phase 5 | Pending |
 | HAZ-03 | Phase 5 | Pending |

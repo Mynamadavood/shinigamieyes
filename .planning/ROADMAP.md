@@ -307,7 +307,7 @@ Plans:
 | 1. Foundation and Flat HUD Slice | 11/11 | Complete    | 2026-11-06 |
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
-| 4. Environment, Grid/Water and Ranking | 16/16 | Complete   | 2026-12-02 |
+| 4. Environment, Grid/Water and Ranking | 16/16 | Complete    | 2026-12-05 |
 | 5. Hazards, Sky and Bay | 0/0 | Not started | - |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |

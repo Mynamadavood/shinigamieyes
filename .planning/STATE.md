@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Phase 4 context gathered
-last_updated: "2026-11-20T12:02:06.293Z"
+status: ready_to_plan
+stopped_at: Phase 4 complete (16/16) — ready to discuss Phase 5
+last_updated: 2026-12-05T10:08:29.464Z
 last_activity: 2026-11-20 -- Phase 04 planning complete
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 65
-  completed_plans: 49
+  completed_plans: 65
   percent: 43
 ---
 
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-05)
 
 **Core value:** An instant, glanceable HUD: cached profile on screen in under a second, every item named with a ticking countdown.
-**Current focus:** Phase 4 — environment, grid/water and ranking
+**Current focus:** Phase 5 — hazards, sky and bay
 
 ## Current Position
 
-Phase: 4
+Phase: 5
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-11-20 -- Phase 04 planning complete
+Status: Ready to plan
+Last activity: 2026-12-05
 
 Progress: [..........] 0%
 
@@ -36,7 +36,7 @@ Progress: [..........] 0%
 
 **Velocity:**
 
-- Total plans completed: 49
+- Total plans completed: 65
 - Average duration: -
 - Total execution time: -
 
