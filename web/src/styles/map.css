@@ -123,4 +123,6 @@
   z-index: 3;
 }
 .radar-stamp[hidden] { display: none; }
-body:has(.drawer.open) .radar-stamp { display: none; }
+/* --drawer-h lives on .drawer only, so the stamp is anchored to the peek line: hide it while the
+   drawer is dragged or open, and while the expanded attribution could cover it (WR-10-W) */
+body:has(.drawer.open, .drawer.dragging, .maplibregl-ctrl-attrib.maplibregl-compact-show) .radar-stamp { display: none; }

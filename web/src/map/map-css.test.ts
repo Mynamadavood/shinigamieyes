@@ -7,6 +7,15 @@ import { describe, expect, it } from "vitest";
 describe("map host CSS", () => {
   const css = readFileSync(resolve(process.cwd(), "src/styles/map.css"), "utf8");
 
+  // WR-10-W: the stamp only reads the peek height, so it hides off-peek and under the open attribution
+  it("hides the radar stamp while the drawer is dragged or open, or the attribution is expanded", () => {
+    const rule = css.match(/body:has\(([^)]*)\) \.radar-stamp \{ display: none; \}/);
+    expect(rule).not.toBeNull();
+    for (const sel of [".drawer.open", ".drawer.dragging", ".maplibregl-ctrl-attrib.maplibregl-compact-show"]) {
+      expect(rule![1]).toContain(sel);
+    }
+  });
+
   it("keeps the host fixed full-screen with a selector that outranks maplibre-gl.css", () => {
     const rule = css.match(/\.map-host\.maplibregl-map\s*\{([^}]*)\}/);
     expect(rule).not.toBeNull();
