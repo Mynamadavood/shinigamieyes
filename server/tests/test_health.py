@@ -129,6 +129,11 @@ async def test_health_grid_default(client):
     assert body["grid"] == {"age_s": None, "mix_source": None, "oe_key": False}
 
 
+async def test_health_uptime(client):
+    up = (await client.get("/api/health")).json()["uptime_s"]
+    assert isinstance(up, int) and 0 <= up < 60
+
+
 async def test_health_radar_age(client):
     assert (await client.get("/api/health")).json()["radar"] == {"age_s": None}
 

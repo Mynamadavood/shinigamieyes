@@ -186,8 +186,12 @@ hud10_checks() {
     fail env_no_secrets "key material pattern in health/profile"
   else pass env_no_secrets; fi
 
+  # review WR-S3: age_s is the age of the newest AEMO interval, not of the last poll
+  local up
   gage="$(printf '%s' "$hbody" | sed -n 's/.*"grid" *: *{[^}]*"age_s" *: *\([0-9][0-9]*\).*/\1/p')"
-  if [ -z "$gage" ]; then skip grid_fresh "grid not polled yet (just restarted?)"
+  up="$(printf '%s' "$hbody" | sed -n 's/.*"uptime_s" *: *\([0-9][0-9]*\).*/\1/p')"
+  if [ -z "$gage" ] && [ "${up:-0}" -gt 300 ]; then fail grid_fresh "no grid data ${up}s after start"
+  elif [ -z "$gage" ]; then skip grid_fresh "grid not polled yet (just restarted?)"
   elif [ "$gage" -gt 900 ]; then fail grid_fresh "grid is ${gage}s old"
   else pass "grid_fresh age=${gage}s"; fi
 

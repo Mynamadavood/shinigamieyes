@@ -178,7 +178,7 @@ class GridProvider(Provider):
         self._rooftop_name: str | None = None
         self._rooftop: float | None = None
         self._rooftop_at = 0.0
-        self.last_ts: float | None = None
+        self.last_ts: float | None = None  # interval end of the newest dispatch data
         self.mix_source: str | None = None
 
     @property
@@ -262,7 +262,9 @@ class GridProvider(Provider):
             "mix_source": source,
         }
         ctx.store.put_layer("grid", "global", payload, d["end_ts"])
-        self.last_ts = now
+        # review WR-S3: health reports the age of the data, not of the last poll, so a stalled
+        # AEMO feed (same newest file every poll) shows up as an ageing grid
+        self.last_ts = d["end_ts"]
         self.mix_source = source
 
     def query(self, ctx: ProviderContext, lat: float, lon: float, now: float) -> Layer:

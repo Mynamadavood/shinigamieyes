@@ -37,6 +37,7 @@ async def health(request: Request) -> dict:
         "status": "ok",
         "version": settings.version,
         "server_time": now,
+        "uptime_s": max(0, int(now - request.app.state.started_at)),
         "tiles": request.app.state.tiles.status,
         "cameras": {"loaded": cams.loaded, "count": cams.count, "age_days": age_days},
         "transit": {

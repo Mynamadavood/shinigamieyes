@@ -164,6 +164,24 @@ async def test_no_mix_at_all(tmp_path):
 
 
 @respx.mock
+async def test_last_ts_is_data_age_not_poll_time(tmp_path):
+    """Review WR-S3: a stalled feed (same newest file) must not look freshly polled."""
+    mock_all()
+    now = [NOW]
+    ctx = ProviderContext(
+        settings=None,
+        clock=lambda: now[0],
+        store=Store(tmp_path / "g.db"),
+        http=httpx.AsyncClient(),
+    )
+    p = GridProvider()
+    await p.refresh(ctx)
+    now[0] = NOW + 3600  # an hour later AEMO still lists the same file
+    await p.refresh(ctx)
+    assert p.last_ts == END
+
+
+@respx.mock
 async def test_listing_failure_keeps_previous(tmp_path):
     mock_all()
     ctx = ctx_for(tmp_path)

@@ -127,6 +127,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
 
     app = FastAPI(title="Shinigami Eyes", version=settings.version, lifespan=lifespan)
     app.state.settings = settings
+    app.state.started_at = time.time()  # health uptime_s, for verify.sh grid_fresh
     app.state.ctx = ctx
     app.state.providers = providers
     app.state.cameras = cameras
