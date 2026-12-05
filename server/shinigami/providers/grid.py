@@ -9,6 +9,7 @@ import csv
 import io
 import re
 import zipfile
+import zlib
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -33,7 +34,20 @@ MEMBER_CAP = 5_000_000
 ROOFTOP_EVERY_S = 900
 STALE_AFTER_S = 900
 
-BAD_UPSTREAM = (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, zipfile.BadZipFile)
+# review WR-S8: also what a bad zip/CSV can raise (oversize field, encrypted or odd member)
+BAD_UPSTREAM = (
+    httpx.HTTPError,
+    ValueError,
+    KeyError,
+    IndexError,
+    TypeError,
+    zipfile.BadZipFile,
+    csv.Error,
+    RuntimeError,
+    NotImplementedError,
+    zlib.error,
+    EOFError,
+)
 NAME_RE = re.compile(r"^PUBLIC_[A-Z_]+_\d{12,14}_\d+\.zip$")
 HREF_RE = re.compile(r'href="([^"]+)"', re.IGNORECASE)
 

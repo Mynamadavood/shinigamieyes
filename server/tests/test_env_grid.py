@@ -182,6 +182,18 @@ async def test_last_ts_is_data_age_not_poll_time(tmp_path):
 
 
 @respx.mock
+async def test_bad_rooftop_csv_never_fails_price(tmp_path):
+    """Review WR-S8: a csv.Error in the best-effort rooftop zip keeps the price refresh."""
+    mock_all()
+    bad = make_zip('I,X,Y,1\nD,X,Y,"' + "a" * 200_000 + '"\n')  # field over csv's 128 KB limit
+    respx.get(ROOFTOP_DIR + RZ).respond(200, content=bad)
+    ctx = ctx_for(tmp_path)
+    p = GridProvider()
+    await p.refresh(ctx)
+    assert p.query(ctx, 0, 0, NOW).items[0].name == "Spot price $162/MWh"
+
+
+@respx.mock
 async def test_listing_failure_keeps_previous(tmp_path):
     mock_all()
     ctx = ctx_for(tmp_path)
