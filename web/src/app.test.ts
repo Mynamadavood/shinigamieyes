@@ -647,6 +647,14 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     expect(root.querySelectorAll(".chip").length).toBe(1);
   });
 
+  it("a red air row kept with Conditions off keeps its Open-Meteo credit (WR-04-W)", async () => {
+    const p = condProfile();
+    p.layers["air"] = mk("air", [mkItem("air", "air:now", "air", { severity: 3, detail: { band: "VERY POOR", display: "VERY POOR" } })]);
+    await run(p, { conditions: false });
+    expect(root.textContent).toContain("name-air:now");
+    expect(root.querySelector(".footer-attrib")!.textContent).toContain("Open-Meteo");
+  });
+
   it("radar off removes the radar layer from the map; defaults after a hung IDB keep everything", async () => {
     const a = await run(condProfile(), { radar: false });
     expect(lastLayers(a.setProfile)).not.toContain("radar");

@@ -316,13 +316,16 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   function attributionText(rows: RowVM[]): string {
     const L = shown()?.layers ?? {};
     const parts: string[] = [];
-    if (L["weather"]?.items.length) parts.push("Weather data by Open-Meteo.com (CC BY 4.0)");
+    // credits follow what is on screen: a red row kept with its family off still needs its source (WR-04-W)
+    if (L["weather"]?.items.length || L["air"]?.items.length || rows.some((r) => r.item.layer === "air")) {
+      parts.push("Weather data by Open-Meteo.com (CC BY 4.0)");
+    }
     if (L["grid"]?.items.length) {
       const oe = L["grid"].items.some((i) => i.id === "grid:mix" && i.detail?.source === "oe");
       parts.push(`Grid price and demand: AEMO${oe ? " · Fuel mix: OpenElectricity" : ""}`);
     }
     if (rows.some((r) => r.id === "water:storage" && r.countdownText.endsWith("%"))) parts.push("Water storage: Melbourne Water");
-    if (L["transit_stops"]) parts.push(PTV_LICENCE);
+    if (L["transit_stops"] || rows.some((r) => r.transit === true)) parts.push(PTV_LICENCE);
     return parts.join(" · ");
   }
 
