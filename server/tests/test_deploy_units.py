@@ -81,3 +81,18 @@ def test_verify_has_env_checks():
     sh = _text("verify.sh")
     for name in ENV_CHECKS:
         assert re.search(rf"\b(pass|fail|skip) \"?{name}\b", sh), name
+
+
+def test_env_example_key_names_are_read_by_settings():
+    # review WR-S4: an unread key name in .env.example is silently ignored when filled in
+    from shinigami.settings import Settings
+
+    aliases = set()
+    for f in Settings.model_fields.values():
+        aliases.update(getattr(f.validation_alias, "choices", ()))
+    names = re.findall(
+        r"^# ([A-Z_]+)=$", (DEPLOY.parent / ".env.example").read_text("utf-8"), re.MULTILINE
+    )
+    for name in names:
+        if "EPA" in name or "OPENELECTRICITY" in name:
+            assert name in aliases, name
