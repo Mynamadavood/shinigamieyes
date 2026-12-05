@@ -334,7 +334,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     slots.attribution.hidden = attr === "";
     list.setState(deriveListState(ranked.length, profile !== null, conn.state()));
     list.update(ranked, now);
-    readouts.update(rows, shown(), now);
+    readouts.update(rows, shown(), now, toggles.cameras);
     chipsRow.update(visibleChips(chipsFor(profile, now), toggles));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);

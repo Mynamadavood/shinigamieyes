@@ -126,9 +126,10 @@ export class Readouts {
     return this.wxRoot;
   }
 
-  update(rows: RowVM[], profile: Profile | null, now: number): void {
+  /** camerasOn: the Cameras family switch; when off the readout hides instead of giving a false reason (WR-03-W). */
+  update(rows: RowVM[], profile: Profile | null, now: number, camerasOn = true): void {
     this.updateWeather(profile, now);
-    this.updateCameras(profile);
+    this.updateCameras(profile, camerasOn);
     this.updateDisruptions(profile);
     const want = cornerRows(rows);
     const ids = new Set(want.map((r) => r.id));
@@ -193,7 +194,7 @@ export class Readouts {
     if (this.wxRoot.getAttribute("aria-label") !== w.label) this.wxRoot.setAttribute("aria-label", w.label);
   }
 
-  private updateCameras(profile: Profile | null): void {
+  private updateCameras(profile: Profile | null, on: boolean): void {
     if (!this.camRoot) {
       const root = document.createElement("div");
       root.className = "readout readout-cameras";
@@ -207,6 +208,8 @@ export class Readouts {
       this.camNum = num;
       this.camRest = rest;
     }
+    if (this.camRoot.hidden !== !on) this.camRoot.hidden = !on;
+    if (!on) return;
     const t = cameraCountText(profile);
     const num = t.num ?? "";
     if (this.camNum && this.camNum.textContent !== num) this.camNum.textContent = num;

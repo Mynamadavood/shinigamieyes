@@ -85,6 +85,16 @@ describe("cameraCountText", () => {
     expect(cameraCountText(prof(4, "pin"))).toEqual({ num: "4", rest: " cameras · 150 m · mapped, not exhaustive" });
     expect(cameraCountText(null)).toEqual({ num: null, rest: "Cameras · not loaded yet" });
   });
+  it("hides when the Cameras family is off instead of a false reason (WR-03-W)", () => {
+    const r = document.createElement("div");
+    const ro = new Readouts(document.createElement("div"), r);
+    ro.update([], prof(4), 0, false);
+    const el = r.querySelector(".readout-cameras") as HTMLElement;
+    expect(el.hidden).toBe(true);
+    ro.update([], prof(4), 1, true);
+    expect(el.hidden).toBe(false);
+    expect(el.querySelector(".count-num")?.textContent).toBe("4");
+  });
   it("renders in the right column without red or 'no cameras'", () => {
     const l = document.createElement("div");
     const r = document.createElement("div");

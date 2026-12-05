@@ -66,6 +66,7 @@
   color: var(--c-dim);
   display: block;
 }
+.readout-cameras[hidden] { display: none; }
 .readout-cameras .count-num { color: var(--c-text); font-weight: 700; }
 .readout-cameras .count-rest { color: var(--c-dim); }
 .map-controls {
