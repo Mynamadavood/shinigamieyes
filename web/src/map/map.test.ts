@@ -102,6 +102,7 @@ const setWorkerUrlMock = vi.hoisted(() => vi.fn());
 
 import * as ml from "maplibre-gl";
 import { createMap } from "./map";
+import { setOffset } from "../clock";
 import { TagLayer } from "./tags";
 import type { MapDeps } from "./types";
 import { DisruptionSheet } from "../ui/disruption-sheet";
@@ -885,6 +886,22 @@ describe("radar overlay", () => {
     expect(h.instance.addSource).toHaveBeenCalledWith("radar", expect.objectContaining({ url: "/api/radar/cal.png" }));
     handle.destroy();
     location.hash = "";
+  });
+
+  it("ages the frame on the server clock, like the ticker (WR-05-W)", async () => {
+    setOffset(-700_000); // phone clock 700 s ahead of the server
+    try {
+      const handle = (await createMap(mkDeps()))!;
+      h.instance.emit("style.load");
+      handle.setProfile(radarProfile(60, nowS() - 700));
+      expect(h.instance.addLayer).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "radar", paint: expect.objectContaining({ "raster-opacity": 0.5 }) }),
+        "buildings-3d",
+      );
+      handle.destroy();
+    } finally {
+      setOffset(0);
+    }
   });
 
   it("the 1 s ticker dims a frame crossing 10 min without a new profile", async () => {

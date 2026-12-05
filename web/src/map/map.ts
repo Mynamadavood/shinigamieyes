@@ -10,6 +10,7 @@ import type { MapDeps, MapHandle, MapView } from "./types";
 import { RING_SOURCE,readRingTokens, syncRing, type RingMap } from "./accuracy-ring";
 import { RadarOverlay } from "./radar";
 import { startTicker } from "../ticker";
+import { nowMs as serverNowMs } from "../clock";
 import { createFollow } from "./follow";
 import { Card } from "./card";
 import { BuildingSelector, buildingCardContent, buildingHeight, type BuildingMap } from "./buildings";
@@ -340,7 +341,7 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
   const onStyleReady = () => {
     styleReady = true;
     if (ringPending) applyRing(ringPending);
-    updateRadar(Date.now());
+    updateRadar(serverNowMs()); // the ticker's server-offset clock, never the phone's (WR-05-W)
   };
   map.on("style.load", onStyleReady);
   map.on("load", onStyleReady);
@@ -565,7 +566,7 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     },
     setProfile(p) {
       radarLayer = p?.layers["radar"];
-      updateRadar(Date.now());
+      updateRadar(serverNowMs());
       // a frame for another layer leaves the tag layer objects untouched (applyLayer copies
       // references), so the tags (and any open tag card) are only reconciled when one changes
       const tagLayers = TAG_LAYERS.map((id) => p?.layers[id]);
