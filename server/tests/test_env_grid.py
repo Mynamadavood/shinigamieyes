@@ -194,6 +194,21 @@ async def test_bad_rooftop_csv_never_fails_price(tmp_path):
 
 
 @respx.mock
+async def test_fetched_time_is_never_in_the_future(tmp_path):
+    """Review WR-S9: SETTLEMENTDATE is the interval end; freshness fields use poll time."""
+    mock_all()
+    ctx = ctx_for(tmp_path)  # NOW = END - 120
+    p = GridProvider()
+    await p.refresh(ctx)
+    layer = p.query(ctx, 0, 0, NOW)
+    assert layer.as_of == NOW and layer.rev == int(NOW)
+    assert all(i.fetched_at == NOW for i in layer.items)
+    assert layer.items[0].target_ts == END
+    assert p.query(ctx, 0, 0, END + 900).status == "fresh"
+    assert p.query(ctx, 0, 0, END + 901).status == "stale"
+
+
+@respx.mock
 async def test_listing_failure_keeps_previous(tmp_path):
     mock_all()
     ctx = ctx_for(tmp_path)

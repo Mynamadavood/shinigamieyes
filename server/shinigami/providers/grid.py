@@ -262,7 +262,8 @@ class GridProvider(Provider):
             "partial": partial,
             "mix_source": source,
         }
-        ctx.store.put_layer("grid", "global", payload, d["end_ts"])
+        # review WR-S9: end_ts is the interval END (up to 5 min ahead); fetched time is now
+        ctx.store.put_layer("grid", "global", payload, now)
         # review WR-S3: health reports the age of the data, not of the last poll, so a stalled
         # AEMO feed (same newest file every poll) shows up as an ageing grid
         self.last_ts = d["end_ts"]
@@ -341,7 +342,8 @@ class GridProvider(Provider):
             attr += " · Fuel mix: OpenElectricity"
         return Layer(
             id="grid",
-            status="stale" if now - fetched > STALE_AFTER_S else "fresh",
+            # stale follows the age of the data, not of the poll (a stalled feed still polls)
+            status="stale" if now - p["end_ts"] > STALE_AFTER_S else "fresh",
             rev=int(fetched),
             as_of=fetched,
             attribution=attr,
