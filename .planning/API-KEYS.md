@@ -63,7 +63,7 @@ If there's no reply in about 2 weeks, follow up once. Phase 3 works on GTFS-R al
 2. Under **Products**, subscribe to **"Environment Monitoring"**. **(verify: the product name came from a community post)**
 3. Copy the subscription key from your profile.
 4. Test it by trying the "parameters" or "sites" operation in the portal's API console. It should return JSON with monitoring sites. Note the **header name** the console uses for the key. **(verify)**
-5. Add to `.env`: `EPA_KEY=...`
+5. Add to `.env`: `EPA_API_KEY=...`
 
 Limit: about 5 requests per second, which is plenty.
 
@@ -72,7 +72,7 @@ Limit: about 5 requests per second, which is plenty.
 1. Go to **https://platform.openelectricity.org.au** and sign up.
 2. Signups are **waitlisted**, so join now and watch your email.
 3. Once you're approved, create an **API key** in the platform dashboard.
-4. Add to `.env`: `OPENELECTRICITY_KEY=...`
+4. Add to `.env`: `OPENELECTRICITY_API_KEY=...`
 
 If it's still waitlisted by Phase 4, the fallback is AEMO's public NEM summary data, which needs no key **(verify)**.
 
@@ -118,8 +118,8 @@ Server only, in `/etc/shinigami/.env` (mode 0640 root:shinigami, installed by de
 GTFSR_KEY=
 PTV_DEVID=
 PTV_KEY=
-EPA_KEY=
-OPENELECTRICITY_KEY=
+EPA_API_KEY=
+OPENELECTRICITY_API_KEY=
 AISSTREAM_KEY=
 ```
 
