@@ -421,3 +421,46 @@ async def test_successful_nudge_ends_poll_backoff(tmp_path, monkeypatch):
     assert p.calls == 3 and runtime._backoff["dep_stub"] == rt.BACKOFF_BASE_S
     assert len(delays) == 2 and 27 <= delays[1] <= 33
     await runtime.stop()
+
+
+async def test_failing_query_refetch_has_cooldown(tmp_path):
+    """Review WR-S5: a row that stays unreadable requests one fetch per cooldown window."""
+    from shinigami.assemble import assemble_profile
+    from shinigami.schema import ProfileLocation
+
+    class Broken(FakeCellProvider):
+        meta = ProviderMeta(
+            id="uv_window", tier="on_demand", ttl_s=600, stale_after_s=None, attribution="x"
+        )
+
+        async def fetch_cell(self, ctx, cell):
+            self.calls += 1  # writes "fine", but query still cannot read the row
+
+        def query(self, ctx, lat, lon, now):
+            raise KeyError("old payload shape")
+
+    clock = [1000.0]
+    ctx = ProviderContext(
+        settings=None, clock=lambda: clock[0], store=Store(tmp_path / "r.db"), bus=EventBus()
+    )
+    p = Broken()
+    runtime = Runtime(ctx, [p])
+    ctx.runtime = runtime
+    await runtime.start()
+    loc = ProfileLocation(source="gps", lat=None, lon=None)
+
+    async def burst():
+        for _ in range(20):
+            assemble_profile(ctx, [p], loc, -37.8, 145.0)
+            await asyncio.sleep(0.01)  # let each fetch finish, so single-flight is not the guard
+
+    await burst()
+    assert p.calls == 1
+    cooldown = min(p.meta.ttl_s, rt.SPAWN_COOLDOWN_S)
+    clock[0] += cooldown - 1
+    await burst()
+    assert p.calls == 1
+    clock[0] += 1
+    await burst()
+    assert p.calls == 2
+    await runtime.stop()

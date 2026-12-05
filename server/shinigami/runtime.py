@@ -17,6 +17,8 @@ BACKOFF_BASE_S = 30.0
 BACKOFF_CAP_S = 1800.0
 JITTER = 0.1
 NUDGE_MIN_GAP_S = 10.0
+# review WR-S5: at most one on-demand fetch per (provider, cell) per min(ttl_s, this)
+SPAWN_COOLDOWN_S = 300.0
 
 
 async def _sleep(seconds: float) -> None:
@@ -57,6 +59,8 @@ class Runtime:
         self._loop_thread: int | None = None
         self._tasks: set[asyncio.Task] = set()
         self._inflight: dict[tuple[str, str], asyncio.Task] = {}
+        # shortcut: one float per visited cell, never pruned; fine for one user's cells
+        self._last_spawn: dict[tuple[str, str], float] = {}
         # One refresh per provider at a time, poll or nudge (review WR-S1)
         self._running: dict[str, asyncio.Task] = {}
         self._last_nudge: dict[str, float] = {}
@@ -251,6 +255,13 @@ class Runtime:
         provider = self.providers.get(provider_id)
         if provider is None or key in self._inflight:
             return
+        # a row that stays unreadable, or an upstream that stays down, must not turn every
+        # /api/profile and /api/stream open into an upstream call (review WR-S5)
+        now = self.ctx.clock()
+        last = self._last_spawn.get(key)
+        if last is not None and now - last < min(float(provider.meta.ttl_s), SPAWN_COOLDOWN_S):
+            return
+        self._last_spawn[key] = now
         task = asyncio.create_task(self._fetch(provider, cell), name=f"fetch:{provider_id}")
         self._inflight[key] = task
 
@@ -271,4 +282,3 @@ class Runtime:
             self._publish_layer(provider, cell.id, cell.lat, cell.lon)
         except Exception as exc:  # noqa: BLE001
             log.warning("publish failed provider=%s err=%s", provider.meta.id, type(exc).__name__)
-
