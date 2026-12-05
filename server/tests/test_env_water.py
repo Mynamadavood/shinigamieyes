@@ -84,6 +84,32 @@ async def test_retries_yesterday_when_today_missing(tmp_path):
     assert p.query(ctx, 0, 0, NOW).items[0].detail["display"] == "78.4%"
 
 
+@pytest.mark.parametrize(
+    "yesterday",
+    [
+        httpx.Response(200, json={"nope": 1}),
+        httpx.Response(500),
+        httpx.Response(200, content=b"x" * 1_000_001),
+    ],
+)
+@respx.mock
+async def test_yesterday_never_discards_todays_value(tmp_path, yesterday):
+    """Review WR-S2: today parses but is flagged not-yet-available; a bad yesterday keeps it."""
+    today = {**FIX, "todaysDataAvailable": False}
+    respx.get(URL).mock(
+        side_effect=lambda req: (
+            httpx.Response(200, json=today)
+            if req.url.params["searchDate"] == "2026-11-30"
+            else yesterday
+        )
+    )
+    ctx = ctx_for(tmp_path)
+    p = WaterProvider()
+    await p.refresh(ctx)
+    assert p.state == "ok"
+    assert p.query(ctx, 0, 0, NOW).items[0].detail["display"] == "78.4%"
+
+
 @respx.mock
 async def test_unknown_shape_is_unavailable_row(tmp_path):
     respx.get(URL).respond(200, json={"nope": 1})

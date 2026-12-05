@@ -73,15 +73,18 @@ class WaterProvider(Provider):
         now = ctx.clock()
         today = datetime.fromtimestamp(now, TZ).date()
         found = None
-        try:
-            for day in (today, today - timedelta(days=1)):
+        for day in (today, today - timedelta(days=1)):
+            try:
                 data = await _fetch(ctx.http, day.isoformat())
-                found = parse_water(data)
-                if found is not None and data.get("todaysDataAvailable") is not False:
-                    break
-        except (httpx.HTTPError, ValueError):
-            self.state = "error"
-            raise
+            except (httpx.HTTPError, ValueError):
+                if found is not None:
+                    break  # review WR-S2: yesterday is only an upgrade; keep today's value
+                self.state = "error"
+                raise
+            got = parse_water(data)
+            found = got or found  # an unreadable day never discards a usable one
+            if got is not None and data.get("todaysDataAvailable") is not False:
+                break
         ctx.store.put_layer("water", "global", found or {"unavailable": True}, now)
         self.state = "ok" if found else "unavailable"
         self.last_ts = now
