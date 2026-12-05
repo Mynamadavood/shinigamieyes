@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from shinigami.providers.base import Provider, ProviderContext, ProviderMeta
+from shinigami.providers.net import get_capped, get_json
 from shinigami.schema import Item, Layer
 
 NEM_TZ = timezone(timedelta(hours=10))  # AEST all year, never Melbourne local time
@@ -149,17 +150,6 @@ def price_name(rrp: float) -> str:
     return f"Spot price {'-' if n < 0 else ''}${abs(n):,}/MWh"
 
 
-async def _get_capped(http, url: str, cap: int, **kw) -> bytes:
-    async with http.stream("GET", url, timeout=10, **kw) as r:
-        r.raise_for_status()
-        buf = bytearray()
-        async for chunk in r.aiter_bytes():
-            buf += chunk
-            if len(buf) > cap:
-                raise ValueError("upstream body too large")
-    return bytes(buf)
-
-
 class GridProvider(Provider):
     meta = ProviderMeta(
         id="grid",
@@ -187,13 +177,13 @@ class GridProvider(Provider):
 
     async def _latest(self, http, dir_url: str, prefix: str, cur: str | None):
         """Return (name, parsed-bytes or None when the newest name is unchanged)."""
-        listing = (await _get_capped(http, dir_url, LISTING_CAP)).decode("utf-8", "replace")
+        listing = (await get_capped(http, dir_url, LISTING_CAP)).decode("utf-8", "replace")
         name = newest_zip(listing, prefix)
         if name is None:
             raise ValueError("no matching zip in listing")
         if name == cur:
             return name, None
-        return name, await _get_capped(http, dir_url + name, ZIP_CAP)
+        return name, await get_capped(http, dir_url + name, ZIP_CAP)
 
     async def _oe_mix(self, http, now: float) -> dict[str, float] | None:
         start = datetime.fromtimestamp(now - 1800, NEM_TZ).strftime("%Y-%m-%dT%H:%M:%S")
@@ -208,11 +198,8 @@ class GridProvider(Provider):
         # ASSUMED (A6): bearer token header form; only sent when a key is configured
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
         try:
-            r = await http.get(OE_URL, params=params, headers=headers, timeout=10)
-            r.raise_for_status()
-            if len(r.content) > MEMBER_CAP:
-                return None
-            mix = parse_oe_mix(r.json())
+            data = await get_json(http, OE_URL, MEMBER_CAP, params=params, headers=headers)
+            mix = parse_oe_mix(data)
         except BAD_UPSTREAM:  # any OE failure falls back to nemweb's partial mix
             return None
         return mix or None

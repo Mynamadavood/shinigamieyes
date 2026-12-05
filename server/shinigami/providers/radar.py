@@ -8,6 +8,7 @@ import zlib
 from datetime import UTC, datetime
 
 from shinigami.providers.base import Provider, ProviderContext, ProviderMeta
+from shinigami.providers.net import get_capped
 from shinigami.schema import Item, Layer
 
 log = logging.getLogger("shinigami")
@@ -110,18 +111,14 @@ class RadarProvider(Provider):
         self._cal_at = 0.0
 
     async def refresh(self, ctx: ProviderContext) -> None:
-        r = await ctx.http.get(LOOP_URL, timeout=10)
-        r.raise_for_status()
-        if len(r.content) > MAX_PAGE:
-            raise ValueError("loop page too large")
-        stamps = parse_loop_page(r.text)
+        page = await get_capped(ctx.http, LOOP_URL, MAX_PAGE)
+        stamps = parse_loop_page(page.decode("utf-8", "replace"))
         if not stamps:
             raise ValueError("no frames")
         newest = stamps[-1]
         if newest not in self.frames:
-            f = await ctx.http.get(f"{BASE}/radar/IDR023.T.{newest}.png", timeout=10)
-            f.raise_for_status()
-            self.frames[newest] = recolour_png(f.content)
+            frame = await get_capped(ctx.http, f"{BASE}/radar/IDR023.T.{newest}.png", MAX_FRAME)
+            self.frames[newest] = recolour_png(frame)
             keys = sorted(k for k in self.frames if k != "cal")
             for old in keys[:-KEEP]:
                 del self.frames[old]
@@ -136,10 +133,9 @@ class RadarProvider(Provider):
             return
         self._cal_at = time.time()  # also throttles retries after a failure
         try:
-            c = await ctx.http.get(CAL_URL, timeout=10)
-            c.raise_for_status()
-            if len(c.content) <= MAX_PAGE and c.content.startswith(PNG_SIG):
-                self.frames["cal"] = c.content
+            cal = await get_capped(ctx.http, CAL_URL, MAX_PAGE)
+            if cal.startswith(PNG_SIG):
+                self.frames["cal"] = cal
         except Exception as e:  # noqa: BLE001 - best effort; class name only
             log.info("radar cal fetch failed: %s", type(e).__name__)
 

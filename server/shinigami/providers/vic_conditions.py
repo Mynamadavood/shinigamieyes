@@ -11,6 +11,7 @@ from datetime import datetime
 
 from shinigami.geo import Cell, snap_cell
 from shinigami.providers.base import Provider, ProviderContext, ProviderMeta
+from shinigami.providers.net import get_json
 from shinigami.schema import Item, Layer
 
 URL = "https://emergency.vic.gov.au/public/events-geojson.json"
@@ -118,11 +119,7 @@ class VicConditionsProvider(Provider):
             now = ctx.clock()
             if self._cache and now - self._cache[0] < SHARED_TTL_S:
                 return self._cache[1]
-            r = await ctx.http.get(URL, timeout=10)
-            r.raise_for_status()
-            if len(r.content) > MAX_BYTES:
-                raise ValueError("feed too large")
-            parsed = parse_conditions(r.json(), now)
+            parsed = parse_conditions(await get_json(ctx.http, URL, MAX_BYTES), now)
             self._cache = (now, parsed)
             return parsed
 

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from shinigami.providers.base import Provider, ProviderContext, ProviderMeta
+from shinigami.providers.net import get_json
 from shinigami.schema import Item, Layer
 
 # The page widget's data-api-url is .../water-storage; it calls <base>/levels/day?searchDate=YYYY-MM-DD.
@@ -40,17 +41,6 @@ def parse_water(obj) -> dict | None:
     return {"percent": round(pct, 1), "volume_gl": vol}
 
 
-async def _fetch(http, day: str):
-    async with http.stream("GET", URL, params={"searchDate": day}, timeout=15) as r:
-        r.raise_for_status()
-        buf = bytearray()
-        async for chunk in r.aiter_bytes():
-            buf += chunk
-            if len(buf) > BODY_CAP:
-                raise ValueError("upstream body too large")
-    return httpx.Response(200, content=bytes(buf)).json()
-
-
 class WaterProvider(Provider):
     meta = ProviderMeta(
         id="water",
@@ -75,7 +65,9 @@ class WaterProvider(Provider):
         found = None
         for day in (today, today - timedelta(days=1)):
             try:
-                data = await _fetch(ctx.http, day.isoformat())
+                data = await get_json(
+                    ctx.http, URL, BODY_CAP, params={"searchDate": day.isoformat()}, timeout=15
+                )
             except (httpx.HTTPError, ValueError):
                 if found is not None:
                     break  # review WR-S2: yesterday is only an upgrade; keep today's value

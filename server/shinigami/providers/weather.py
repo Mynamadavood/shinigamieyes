@@ -6,6 +6,7 @@ echoed grid coordinates are never stored.
 
 from shinigami.geo import Cell, snap_cell
 from shinigami.providers.base import Provider, ProviderContext, ProviderMeta
+from shinigami.providers.net import get_json
 from shinigami.schema import Item, Layer
 
 URL = "https://api.open-meteo.com/v1/forecast"
@@ -61,9 +62,7 @@ class WeatherProvider(Provider):
             "wind_speed_unit": "kmh",
         }
         # errors (HTTP, missing keys, bad shapes) propagate; no row is written on failure
-        r = await ctx.http.get(URL, params=params, timeout=10)
-        r.raise_for_status()
-        body = r.json()
+        body = await get_json(ctx.http, URL, params=params)
         cur, m = body["current"], body["minutely_15"]
         payload = {
             "temp_c": float(cur["temperature_2m"]),

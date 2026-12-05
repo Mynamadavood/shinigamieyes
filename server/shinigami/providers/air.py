@@ -11,6 +11,7 @@ import httpx
 
 from shinigami.geo import Cell, snap_cell
 from shinigami.providers.base import Provider, ProviderContext, ProviderMeta
+from shinigami.providers.net import get_json
 from shinigami.schema import Item, Layer
 
 URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -75,9 +76,7 @@ class OpenMeteoAirSource:
             "timezone": "UTC",
             "timeformat": "unixtime",
         }
-        r = await http.get(URL, params=params, timeout=10)
-        r.raise_for_status()
-        cur = r.json()["current"]
+        cur = (await get_json(http, URL, params=params))["current"]
         o3, no2 = _num(cur.get("ozone")), _num(cur.get("nitrogen_dioxide"))
         return AirReading(
             _num(cur.get("pm2_5")),
@@ -96,10 +95,9 @@ class EpaAirSource:
     async def current(self, http, cell: Cell) -> AirReading:
         # fixture is a guess; replace with a recorded response when the key arrives
         # X-API-Key is an ASSUMED header name
-        r = await http.get(EPA_URL, headers={"X-API-Key": self._key}, timeout=10)
-        r.raise_for_status()
+        data = await get_json(http, EPA_URL, headers={"X-API-Key": self._key})
         # shortcut: first site in the response, add nearest-site selection with the real site list
-        s = r.json()["sites"][0]
+        s = data["sites"][0]
         cat = s.get("category")
         cat = str(cat).upper() if cat else None
         return AirReading(
