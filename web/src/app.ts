@@ -178,6 +178,8 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
   let profile: Profile | null = null;
   let toggles: Toggles = { ...DEFAULT_TOGGLES };
+  /** WR-02-W: a slow boot toggles read is applied late only if David has not flipped a switch since. */
+  let userChangedToggles = false;
   let params: URLSearchParams | null = null;
   let profileKey: string | null = null;
   let stream: StreamHandle | null = null;
@@ -276,6 +278,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   }
 
   function applyToggleChange(t: Toggles): void {
+    userChangedToggles = true;
     toggles = { ...t };
     void saveToggles(toggles);
     syncMap();
@@ -344,13 +347,22 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
 
   const bootStart = Date.now();
   // (2) cached-first: IndexedDB is read before any network request is started.
+  const togglesP = loadToggles();
   const [cached, lastSync, savedLoc, loadedToggles] = await withTimeout(
-    Promise.all([loadCachedProfile(), loadLastSync(), loadSavedState(), loadToggles()]),
+    Promise.all([loadCachedProfile(), loadLastSync(), loadSavedState(), togglesP]),
     IDB_TIMEOUT_MS,
     [null, null, undefined, DEFAULT_TOGGLES] as [CachedProfile | null, number | null, LocationState | undefined, Toggles],
   );
   toggles = { ...loadedToggles };
   strip.setSomeOff(FAMILIES.some((f) => !toggles[f]));
+  // WR-02-W: if the shared race timed out, the saved switches still arrive; never save defaults over them
+  void togglesP.then((t) => {
+    if (userChangedToggles || FAMILIES.every((f) => t[f] === toggles[f])) return;
+    toggles = { ...t };
+    strip.setSomeOff(FAMILIES.some((f) => !toggles[f]));
+    syncMap();
+    render();
+  });
   conn.seedSync(lastSync);
   // WR-W4: only adopt a cached profile fetched for the location being restored; a profile for
   // another place must never show under this one's label or have its frames merged into it

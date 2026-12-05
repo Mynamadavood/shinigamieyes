@@ -672,6 +672,29 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     expect(root.textContent).toContain("price-two");
   });
 
+  // WR-02-W: a toggles read slower than the 300 ms boot race is applied late, not lost
+  const slowToggles = (t: Record<string, boolean>) => {
+    vi.mocked(idbGet).mockImplementation(((k: string) =>
+      k === "toggles:v1" ? new Promise((r) => setTimeout(() => r(t), IDB_TIMEOUT_MS + 500)) : Promise.resolve(undefined)) as never);
+  };
+  it("slow IndexedDB: saved toggles still apply after the boot race times out", async () => {
+    slowToggles({ conditions: false });
+    const { setProfile } = await run(condProfile(), null);
+    expect(root.textContent).toContain("name-grid:price");
+    await vi.advanceTimersByTimeAsync(600);
+    expect(lastLayers(setProfile)).toEqual(["sun", "radar"]);
+    expect(root.textContent).not.toContain("name-grid:price");
+    expect(root.querySelector("[aria-label^='Layers']")?.getAttribute("aria-label")).toContain("some hidden");
+  });
+
+  it("slow IndexedDB: a switch flipped before the late read wins", async () => {
+    slowToggles({ conditions: false });
+    const { app, setProfile } = await run(condProfile(), null);
+    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: false, conditions: true, sky: true });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(lastLayers(setProfile)).toEqual(["sun", "grid", "vic_conditions"]);
+  });
+
   it("Home backstop: camera-off place with every toggle on never shows cameras_ or transit_ layers", async () => {
     vi.mocked(idbGet).mockImplementation(((k: string) =>
       Promise.resolve(k === "toggles:v1" ? undefined : { mode: "pin", gps: "off", pin: { id: "home", label: "Home", cameras: false } })) as never);
