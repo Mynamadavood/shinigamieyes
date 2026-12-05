@@ -54,7 +54,8 @@
   --c-panel: rgba(0,0,0,0.88);
 
   --drawer-handle: 24px;
-  --drawer-peek: 240px;
+  /* border 1 + handle 24 + list pad 8 + slot1 72 + 8 + slot2 60 + 8 + slot3 60 + list pad 8 (CR-01-W) */
+  --drawer-peek: 249px;
   --tag-icon: 32px;
   --tag-icon-compact: 24px;
   --tag-hit: 48px;

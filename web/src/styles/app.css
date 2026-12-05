@@ -121,6 +121,10 @@ html, body {
   text-overflow: ellipsis;
 }
 .drawer.open .footer-attrib { white-space: normal; }
+/* CR-01-W: at peek the 3-slot strip owns the whole drawer; footer and credits show once it is pulled up */
+.drawer:not(.open) .footer, .drawer:not(.open) .footer-attrib { display: none; }
+/* a band chip in the kind line must not grow the 60px row */
+.row-kind .band { height: var(--lh-label); }
 /* transit departure rows */
 .row.transit .row-count { font-weight: 700; }
 .row.transit.sched .row-count { font-weight: 400; }
