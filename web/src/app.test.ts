@@ -15,7 +15,7 @@ vi.mock("idb-keyval", () => ({
 
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import { loadCachedProfile, loadLastSync, saveProfile } from "./store";
-import { IDB_TIMEOUT_MS, REFETCH_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers } from "./app";
+import { IDB_TIMEOUT_MS, REFETCH_MS, RESUME_MIN_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers } from "./app";
 
 type SunItem = ReturnType<typeof sunItem>;
 const sunItem = (id: string, ts: number) => ({
@@ -514,13 +514,13 @@ describe("5-minute visible refetch (04-02, Pitfall 4)", () => {
   const count = (f: typeof fetch) => vi.mocked(f).mock.calls.filter((c) => isProfile(c[0])).length;
   const mk = () => vi.fn(async (u: string) => (isProfile(u) ? json(profile([])) : json([]))) as unknown as typeof fetch;
 
-  // other timers (stream watchdog) also refetch, so grab the interval callback and call it directly
+  // other timers (stream watchdog) also refetch, so grab the refetch timer callback and call it directly
   async function tick() {
     const f = mk();
-    const spy = vi.spyOn(globalThis, "setInterval");
+    const spy = vi.spyOn(globalThis, "setTimeout");
     await bootApp(f);
     await vi.advanceTimersByTimeAsync(50);
-    const call = spy.mock.calls.find((c) => c[1] === REFETCH_MS);
+    const call = spy.mock.calls.findLast((c) => c[1] === REFETCH_MS);
     spy.mockRestore();
     expect(call).toBeDefined();
     const before = count(f);
@@ -535,10 +535,10 @@ describe("5-minute visible refetch (04-02, Pitfall 4)", () => {
 
   it("does nothing while the document is hidden", async () => {
     const f = mk();
-    const spy = vi.spyOn(globalThis, "setInterval");
+    const spy = vi.spyOn(globalThis, "setTimeout");
     await bootApp(f);
     await vi.advanceTimersByTimeAsync(50);
-    const call = spy.mock.calls.find((c) => c[1] === REFETCH_MS);
+    const call = spy.mock.calls.findLast((c) => c[1] === REFETCH_MS);
     spy.mockRestore();
     const before = count(f);
     const hid = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -546,6 +546,42 @@ describe("5-minute visible refetch (04-02, Pitfall 4)", () => {
     await vi.advanceTimersByTimeAsync(10);
     hid.mockRestore();
     expect(count(f)).toBe(before);
+  });
+
+  // WR-11-W: foregrounding fires visibilitychange and pageshow together; neither stacks on a fresh fetch
+  it("a resume right after a good fetch does not fetch again; one after RESUME_MIN_MS fetches once", async () => {
+    const f = mk();
+    await bootApp(f);
+    await vi.advanceTimersByTimeAsync(50);
+    const before = count(f);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(count(f)).toBe(before);
+    vi.setSystemTime(Date.now() + RESUME_MIN_MS);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(count(f)).toBe(before + 1);
+  });
+
+  it("the 5-minute timer restarts after every fetch instead of stacking", async () => {
+    const f = mk();
+    const set = vi.spyOn(globalThis, "setTimeout");
+    const clear = vi.spyOn(globalThis, "clearTimeout");
+    await bootApp(f);
+    await vi.advanceTimersByTimeAsync(50);
+    const armed = () => set.mock.calls.flatMap((c, i) => (c[1] === REFETCH_MS ? [set.mock.results[i].value] : []));
+    const first = armed().at(-1);
+    expect(first).toBeDefined();
+    vi.setSystemTime(Date.now() + RESUME_MIN_MS);
+    window.dispatchEvent(new Event("pageshow"));
+    await vi.advanceTimersByTimeAsync(10);
+    // the resume fetch cleared the pending 5-minute timer and armed a new one
+    expect(clear).toHaveBeenCalledWith(first);
+    expect(armed().at(-1)).not.toBe(first);
+    set.mockRestore();
+    clear.mockRestore();
   });
 });
 

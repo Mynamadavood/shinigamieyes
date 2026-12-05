@@ -52,6 +52,8 @@ export interface AppHandle {
 
 export const REFETCH_MS = 300_000;
 export const IDB_TIMEOUT_MS = 300;
+/** A foreground resume within this long of the last good fetch does not fetch again (WR-11-W). */
+export const RESUME_MIN_MS = 30_000;
 const SAVE_DEBOUNCE_MS = 1000;
 const PREVIOUS_LOCATION_M = 500;
 /** WR-W1: with a cached profile on screen, the hero covers it for at most this long. */
@@ -187,6 +189,8 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   let mapViewKey = "";
   let inflight = false;
   let queued = false;
+  let refetchTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastOkAt = -Infinity;
   let places: PlaceRef[] = [];
   /** Saved places whose profile came back with no camera layers: Home-like, never show cameras. */
   const noCameraPlaces = new Set<string>();
@@ -445,8 +449,10 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       void saveProfile(safe, key);
       void saveLastSync(t);
       conn.markOnline(t);
+      lastOkAt = t;
       render();
     } catch (e) {
+      lastOkAt = -Infinity; // after a failure, coming back online always fetches
       // a superseded request may not change the mode or mark off-grid; the queued one decides (WR-W7)
       if (paramKey(params) !== key) return;
       if (e instanceof HttpError) {
@@ -460,8 +466,18 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       if (queued) {
         queued = false;
         void refetch();
-      }
+      } else armRefetch();
     }
+  }
+
+  /** One timer, restarted after every fetch, so a resume fetch and the 5-minute one never stack (WR-11-W). */
+  function armRefetch(): void {
+    clearTimeout(refetchTimer);
+    refetchTimer = setTimeout(() => {
+      // rain and weather must not freeze while the app stays open (Pitfall 4)
+      if (!document.hidden) void refetch();
+      else armRefetch();
+    }, REFETCH_MS);
   }
 
   function scheduleSave(): void {
@@ -502,16 +518,13 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   );
 
   // (6) foregrounding: stream reconnect is handled inside openStream
+  // visibilitychange and pageshow fire together on foregrounding: one fetch, and none right after a good one
   const resume = () => {
-    if (!document.hidden) void refetch();
+    if (!document.hidden && !inflight && wall() - lastOkAt >= RESUME_MIN_MS) void refetch();
   };
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("pageshow", resume);
   window.addEventListener("online", resume);
-  // rain and weather must not freeze while the app stays open (Pitfall 4)
-  setInterval(() => {
-    if (!document.hidden) void refetch();
-  }, REFETCH_MS);
 
   return handle;
 }
