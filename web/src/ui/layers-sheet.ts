@@ -98,6 +98,13 @@ export class LayersSheet {
     return !this.backdrop.hidden;
   }
 
+  /** Follow a change made elsewhere (AppHandle, late boot read) while the sheet is open (WR-09-W). */
+  update(toggles: Toggles): void {
+    if (this.backdrop.hidden) return;
+    this.toggles = { ...toggles };
+    this.sync();
+  }
+
   open(toggles: Toggles, opener?: HTMLElement): void {
     if (!this.backdrop.hidden) return;
     this.toggles = { ...toggles };

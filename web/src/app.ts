@@ -224,10 +224,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
 
   const layersSheet = new LayersSheet(document.body, {
     reducedMotion,
-    onChange: (t) => {
-      applyToggleChange(t);
-      strip.setSomeOff(FAMILIES.some((f) => !t[f]));
-    },
+    onChange: (t) => applyToggleChange(t),
   });
   const strip: LocationStrip = new LocationStrip(
     slots.locationSlot,
@@ -281,6 +278,9 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     userChangedToggles = true;
     toggles = { ...t };
     void saveToggles(toggles);
+    // every path (sheet or AppHandle) keeps the indicator and an open sheet in step (WR-09-W)
+    strip.setSomeOff(FAMILIES.some((f) => !toggles[f]));
+    layersSheet.update(toggles);
     syncMap();
     render();
   }
@@ -360,6 +360,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     if (userChangedToggles || FAMILIES.every((f) => t[f] === toggles[f])) return;
     toggles = { ...t };
     strip.setSomeOff(FAMILIES.some((f) => !toggles[f]));
+    layersSheet.update(toggles);
     syncMap();
     render();
   });

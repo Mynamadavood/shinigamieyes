@@ -687,6 +687,17 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     expect(root.querySelector("[aria-label^='Layers']")?.getAttribute("aria-label")).toContain("some hidden");
   });
 
+  it("setToggles updates the layers indicator and an open sheet (WR-09-W)", async () => {
+    const { app } = await run(condProfile(), null);
+    const btn = root.querySelector("[aria-label^='Layers']") as HTMLElement;
+    btn.click();
+    const sw = () => [...document.querySelectorAll(".switch-row")].map((e) => e.getAttribute("aria-checked"));
+    expect(sw()).toEqual(["true", "true", "true", "true", "true", "true"]);
+    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: true, conditions: false, sky: true });
+    expect(btn.getAttribute("aria-label")).toBe("Layers, some hidden");
+    expect(sw()[4]).toBe("false");
+  });
+
   it("slow IndexedDB: a switch flipped before the late read wins", async () => {
     slowToggles({ conditions: false });
     const { app, setProfile } = await run(condProfile(), null);
