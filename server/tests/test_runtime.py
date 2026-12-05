@@ -464,3 +464,41 @@ async def test_failing_query_refetch_has_cooldown(tmp_path):
     await burst()
     assert p.calls == 2
     await runtime.stop()
+
+
+def test_on_demand_refetch_after_ttl_even_when_fresh(tmp_path):
+    """Review WR-S6: on-demand layers refresh past ttl_s, not only once stale."""
+    from shinigami.assemble import assemble_profile
+    from shinigami.schema import ProfileLocation
+
+    class Aged(FakeCellProvider):
+        meta = ProviderMeta(
+            id="uv_window", tier="on_demand", ttl_s=600, stale_after_s=1800, attribution="x"
+        )
+
+        def __init__(self, age):
+            super().__init__()
+            self.age = age
+
+        def query(self, ctx, lat, lon, now):
+            return Layer(
+                id="uv_window",
+                status="fresh",
+                rev=1,
+                as_of=now - self.age,
+                attribution="x",
+                items=[],
+            )
+
+    class Rec:
+        def __init__(self):
+            self.requests = []
+
+        def request_cell(self, pid, cell):
+            self.requests.append(pid)
+
+    loc = ProfileLocation(source="gps", lat=None, lon=None)
+    for age, want in ((599, []), (601, ["uv_window"])):
+        ctx = ProviderContext(settings=None, clock=lambda: 10_000.0, runtime=Rec())
+        assemble_profile(ctx, [Aged(age)], loc, -37.8, 145.0)
+        assert ctx.runtime.requests == want, age

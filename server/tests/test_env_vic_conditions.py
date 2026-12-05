@@ -162,10 +162,25 @@ async def test_past_day_dropped_and_stale(tmp_path):
     ctx = ctx_for(tmp_path, lambda: T0)
     p = VicConditionsProvider()
     await p.fetch_cell(ctx, snap_cell(*CBD))
-    late = MIDNIGHT + 86400 + 1
+    late = MIDNIGHT + 2 * 86400 + 1  # past both stored days
     out = p.query(ctx, *CBD, late)
     assert [i.id for i in out.items] == ["vic:asthma_warning"] and out.status == "stale"
     assert layer.status == "fresh"
+
+
+@respx.mock
+async def test_midnight_rolls_tomorrow_into_today(tmp_path):
+    """Review WR-S6: right after midnight the rows must not vanish before a refetch."""
+    ctx = ctx_for(tmp_path, lambda: T0)
+    p = VicConditionsProvider()
+    respx.get(URL).respond(200, json=FIX)
+    await p.fetch_cell(ctx, snap_cell(*CBD))
+    out = p.query(ctx, *CBD, MIDNIGHT + 86400 + 60)
+    by = {i.id: i for i in out.items}
+    assert by["vic:fire"].detail["band"] == "MODERATE"
+    assert by["vic:fire"].target_ts == MIDNIGHT + 2 * 86400
+    assert by["vic:fire"].detail["tomorrow_band"] is None
+    assert by["vic:asthma"].detail["band"] == "SEVERE"
 
 
 @respx.mock

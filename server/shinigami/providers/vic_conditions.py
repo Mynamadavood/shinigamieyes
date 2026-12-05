@@ -155,6 +155,10 @@ class VicConditionsProvider(Provider):
         items: list[Item] = []
         day_end = p.get("day_end_ts")
         district = p.get("district")
+        if day_end is not None and day_end <= now < day_end + DAY_S and p.get("tomorrow"):
+            # review WR-S6: past midnight the stored "tomorrow" is today until a refetch lands
+            p = {**p, "today": p["tomorrow"], "tomorrow": None}
+            day_end += DAY_S
 
         def mk(iid, group, name, verb, target, sev, detail):
             return Item(

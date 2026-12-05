@@ -56,7 +56,12 @@ def assemble_profile(
             p.meta.tier == "on_demand"
             # a query that raised usually means an unreadable cached row (e.g. an older
             # payload shape); refetching overwrites it instead of staying in error forever
-            and (failed or layer.status in ("pending", "stale"))
+            and (
+                failed
+                or layer.status in ("pending", "stale")
+                # review WR-S6: refresh once past ttl_s, not only once stale (runtime cools down)
+                or (layer.as_of is not None and now - layer.as_of > p.meta.ttl_s)
+            )
             and ctx.runtime is not None
         ):
             try:
