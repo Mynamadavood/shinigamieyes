@@ -307,7 +307,8 @@ export class ConditionsSheet {
     }
     if (e.key !== "Tab") return;
     const cur = document.activeElement;
-    if (e.shiftKey && cur === this.title) {
+    if (e.shiftKey && (cur === this.title || cur === this.closeBtn)) {
+      // Close is the only tab stop: Shift+Tab never leaves the dialog (WR-07-W)
       e.preventDefault();
       this.closeBtn.focus();
     } else if (!e.shiftKey && cur === this.closeBtn) {

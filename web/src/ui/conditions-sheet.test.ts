@@ -117,6 +117,15 @@ describe("ConditionsSheet", () => {
     expect(sheet.isOpen()).toBe(false);
     expect(document.activeElement).toBe(opener);
   });
+  it("Shift+Tab from Close stays on Close (WR-07-W)", () => {
+    setup(red);
+    const close = q(".dis-close") as HTMLElement;
+    close.focus();
+    const ev = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    close.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(close);
+  });
   it("severity classes and warn glyph", () => {
     setup(red);
     expect(q(".cond-row.s3 .band.s3 svg")).not.toBeNull();

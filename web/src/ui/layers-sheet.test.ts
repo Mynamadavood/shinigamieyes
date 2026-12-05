@@ -16,6 +16,24 @@ function setup() {
 describe("LayersSheet", () => {
   beforeEach(() => document.body.replaceChildren());
 
+  it("Shift+Tab from the title or first switch wraps to Close; Tab from Close to the first switch (WR-07-W)", () => {
+    const { rows } = setup();
+    const back = document.querySelector(".sheet-backdrop")!;
+    const tab = (shiftKey: boolean) => {
+      const ev = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    const close = Array.from(back.querySelectorAll("button")).at(-1)!;
+    expect(tab(true)).toBe(true);
+    expect(document.activeElement).toBe(close);
+    rows[0].focus();
+    expect(tab(true)).toBe(true);
+    expect(document.activeElement).toBe(close);
+    expect(tab(false)).toBe(true);
+    expect(document.activeElement).toBe(rows[0]);
+  });
+
   it("lists six switches in order with exact copy", () => {
     const { rows } = setup();
     const d = document.querySelector(".sheet")!;

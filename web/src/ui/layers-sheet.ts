@@ -128,11 +128,12 @@ export class LayersSheet {
       return;
     }
     if (e.key !== "Tab") return;
-    const f = Array.from(this.sheet.querySelectorAll<HTMLElement>("button, [tabindex]"));
+    // tab order is the buttons only; the title (tabindex -1) holds focus on open (WR-07-W)
+    const f = Array.from(this.sheet.querySelectorAll<HTMLElement>("button:not([disabled])"));
     const first = f[0]!;
     const last = f[f.length - 1]!;
     const cur = document.activeElement;
-    if (e.shiftKey && cur === first) {
+    if (e.shiftKey && (cur === first || cur === this.title)) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && cur === last) {
