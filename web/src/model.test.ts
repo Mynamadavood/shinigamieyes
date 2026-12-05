@@ -312,6 +312,16 @@ describe("env row guards (04-02)", () => {
     expect(r.kindTag).toBe("rain · no end in the next 4 h");
   });
 
+  // WR-01-W: an approx rain row whose forecast time passed swaps text instead of vanishing
+  it("passed rain_start/rain_end rows stay as text swaps with no target", () => {
+    const start = wprof([wx("weather:rain", { kind: "rain_start", approx: true }, NOW / 1000 - 60, "Rain starts")]);
+    const [r] = selectVisible(start, NOW);
+    expect([r.countdownText, r.kindTag, r.targetMs, r.urgent]).toEqual(["now", "rain · raining now · approx", null, false]);
+    const end = wprof([wx("weather:rain", { kind: "rain_end", approx: true }, NOW / 1000 - 60, "Rain ends")]);
+    const [e] = selectVisible(end, NOW);
+    expect([e.countdownText, e.kindTag, e.targetMs]).toEqual(["now", "rain · approx", null]);
+  });
+
   it("readout and overlay items produce no row", () => {
     const p = wprof([
       wx("weather:now", { readout: true, temp_c: 18 }, null),

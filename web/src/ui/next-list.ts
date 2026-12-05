@@ -155,6 +155,7 @@ export class NextList {
     if (vm.item.detail?.approx === true) {
       const kind = vm.item.detail.kind;
       if (kind === "raining") return "Raining now, no end in the next 4 hours";
+      if (vm.targetMs === null) return kind === "rain_end" ? "Rain ends about now" : "Rain expected about now";
       const m = /^~(?:(\d+)h )?(\d+)\s?m(?:in)?$/.exec(vm.countdownText);
       const spoken = m ? `${m[1] ? `${m[1]} ${m[1] === "1" ? "hour" : "hours"} ` : ""}${Number(m[2])} minutes` : vm.countdownText;
       return kind === "rain_end" ? `Rain ends in about ${spoken}` : `Rain expected in about ${spoken}`;
@@ -352,8 +353,8 @@ export class NextList {
     for (const [id, r] of this.rows) {
       if (seen.has(id)) continue;
       this.rows.delete(id);
-      // info rows hold `--` until replaced; they never pulse or expire (D-23)
-      if (r.targetMs !== null && r.targetMs <= nowMs && r.vm?.infoOnly !== true) this.expire(r);
+      // info rows hold `--` until replaced; they never pulse or expire (D-23); approx rain neither (WR-01-W)
+      if (r.targetMs !== null && r.targetMs <= nowMs && r.vm?.infoOnly !== true && r.vm?.item.detail?.approx !== true) this.expire(r);
       else r.root.remove();
     }
   }

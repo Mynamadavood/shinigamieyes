@@ -15,7 +15,7 @@ function actionMs(r: RowVM, nowMs: number): number {
     return r.targetMs - Number(d.walk_s ?? 0) * 1000 - nowMs;
   }
   if (r.item.layer === "weather") {
-    if (d.kind === "raining") return 0;
+    if (d.kind === "raining" || (d.kind === "rain_start" && r.targetMs === null)) return 0; // started rain (WR-01-W)
     if ((d.kind === "rain_start" || d.kind === "rain_end") && r.targetMs !== null) return r.targetMs - nowMs;
   }
   if (r.item.layer === "uv_window" && r.targetMs !== null) return r.targetMs - nowMs;

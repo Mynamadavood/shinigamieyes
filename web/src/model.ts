@@ -141,7 +141,8 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
       if (COND_LAYERS.has(item.layer) && item.severity < 3) continue; // chips carry normal conditions (D-07)
       const info = item.detail?.info_only === true;
       const expired = item.target_ts !== null && item.target_ts * 1000 <= nowMs;
-      if (expired && !info) continue; // info rows are held until the next interval replaces them
+      // info rows and approx rain rows are held until the next frame replaces them (WR-01-W)
+      if (expired && !info && item.detail?.approx !== true) continue;
       const key = `${item.layer}|${item.group}`;
       const cur = best.get(key);
       const curExpired = cur !== undefined && cur.target_ts !== null && cur.target_ts * 1000 <= nowMs;
@@ -163,6 +164,8 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
     const countdown = (): string => (approx ? fmtApprox : fmtCountdown)(((targetMs as number) - nowMs) / 1000);
     let countdownText = targetMs === null ? (disp ?? "") : countdown();
     if (info && targetMs !== null && targetMs <= nowMs) countdownText = "--";
+    const approxPassed = approx && targetMs !== null && targetMs <= nowMs;
+    if (approxPassed) countdownText = "now"; // text swap, never the expiry pulse (UI-SPEC rain rows)
     const tag = gridWaterKind(item, d);
     if (item.id === "grid:mix") {
       const m = mixEntries(d);
@@ -173,9 +176,9 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
     const vm: RowVM = {
       id: item.id,
       name: item.id === "water:storage" && d.unavailable === true ? "Water storage" : item.name,
-      kindTag: tag ?? kindTag(item.layer, item.detail, sev),
+      kindTag: approxPassed ? (d.kind === "rain_start" ? RAIN_TAGS.rain_end : "rain · approx") : tag ?? kindTag(item.layer, item.detail, sev),
       countdownText,
-      targetMs,
+      targetMs: approxPassed ? null : targetMs,
       display: disp,
       isFirst: false,
       item,

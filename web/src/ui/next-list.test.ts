@@ -50,6 +50,15 @@ describe("NextList expiry", () => {
     expect(a.classList.contains("expiring")).toBe(false);
   });
 
+  it("an approx rain row never pulses when it leaves (WR-01-W)", () => {
+    const item = { detail: { kind: "rain_start", approx: true } } as unknown as Item;
+    list.update([vm({ id: "weather:rain", targetMs: NOW + 1000, item })], NOW);
+    const a = rowEls()[0];
+    list.update([], NOW + 2000);
+    expect(a.classList.contains("expiring")).toBe(false);
+    expect(a.isConnected).toBe(false);
+  });
+
   it("reduced motion removes after 300 ms", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     list.update([vm({ id: "a", targetMs: NOW + 1000 })], NOW);
@@ -258,9 +267,10 @@ describe("NextList approx rain aria", () => {
     ["rain_end", "~45 min", "Rain ends in about 45 minutes"],
     ["raining", "now", "Raining now, no end in the next 4 hours"],
     ["rain_start", "~1h 15m", "Rain expected in about 1 hour 15 minutes"],
+    ["rain_start", "now", "Rain expected about now"],
   ])("%s %s", (kind, text, label) => {
     const item = { detail: { kind, approx: true } } as unknown as Item;
-    list.update([vm({ id: "weather:rain", countdownText: text, item })], NOW);
+    list.update([vm({ id: "weather:rain", countdownText: text, item, targetMs: text === "now" ? null : NOW + 60_000 })], NOW);
     expect(host.querySelector(".row")?.getAttribute("aria-label")).toBe(label);
   });
 });
