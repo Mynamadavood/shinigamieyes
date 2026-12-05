@@ -42,7 +42,7 @@ describe("conditionRows", () => {
   });
   it("rain row, none when dry", () => {
     const r = conditionRows(prof([lay("weather", [weather, rain("rain_start", S + 1800)])]), NOW)[1]!;
-    expect(r).toMatchObject({ key: "rain", line2: "rain in ~30 min", line3: "forecast, approx", approx: true, targetMs: (S + 1800) * 1000 });
+    expect(r).toMatchObject({ key: "rain", line2: "rain starts", line3: "forecast, approx", approx: true, targetMs: (S + 1800) * 1000 });
     expect(conditionRows(prof([lay("weather", [weather])]), NOW).some((x) => x.key === "rain")).toBe(false);
   });
   it("air POOR modelled", () => {
@@ -82,6 +82,15 @@ describe("conditionRows", () => {
     const r = conditionRows(prof([lay("uv_now", [uv]), lay("uv_window", [win])]), NOW)[0]!;
     expect(r).toMatchObject({ name: "UV index", band: "VERY HIGH", line2: "UV 9 · Melbourne", line3: "UV high starts", targetMs: (S + 600) * 1000 });
   });
+  it("passed UV window and fire day end are not shown as 00:00 (WR-08-W)", () => {
+    const old = item("uv_window", "uv_window:starts:a", {}, 0, S - 60, "UV high starts");
+    const next = item("uv_window", "uv_window:ends:b", {}, 0, S + 900, "UV high ends");
+    const r = conditionRows(prof([lay("uv_now", [uv]), lay("uv_window", [old, next])]), NOW)[0]!;
+    expect(r).toMatchObject({ line3: "UV high ends", targetMs: (S + 900) * 1000 });
+    const f = conditionRows(prof([lay("vic_conditions", [fire])]), NOW + 3_601_000)[0]!;
+    expect(f.targetMs).toBeNull();
+    expect(f.line3).toBe("");
+  });
   it("pending and error air layers", () => {
     expect(conditionRows(prof([lay("air", [], "pending")]), NOW)[0]).toMatchObject({ key: "air", band: null, state: "loading" });
     expect(conditionRows(prof([lay("air", [], "error")]), NOW)[0]).toMatchObject({ state: "unavailable" });
@@ -92,7 +101,7 @@ describe("conditionRows", () => {
   });
 });
 
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 import { ConditionsSheet } from "./conditions-sheet";
 
 describe("ConditionsSheet", () => {
@@ -125,6 +134,18 @@ describe("ConditionsSheet", () => {
     close.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(close);
+  });
+  it("a rain row whose target passes while open is dropped on the next tick (WR-08-W)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    try {
+      setup(prof([lay("weather", [weather, rain("rain_start", S + 2)])]));
+      expect(q(".cond-list")!.textContent).toContain("rain starts");
+      vi.advanceTimersByTime(3000);
+      expect(q(".cond-list")!.textContent).not.toContain("rain starts");
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("severity classes and warn glyph", () => {
     setup(red);

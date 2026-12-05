@@ -81,10 +81,10 @@ function rainRow(layer: Layer | undefined, now: number): CondRow | null {
   if (!it || (kind !== "rain_start" && kind !== "rain_end" && kind !== "raining")) return null;
   const targetMs = it.target_ts !== null && kind !== "raining" ? it.target_ts * 1000 : null;
   if (kind !== "raining" && (targetMs === null || targetMs <= now)) return null;
-  const when = targetMs === null ? "" : fmtApprox((targetMs - now) / 1000);
+  // the time lives only in the ticking countdown span, so the two never disagree (WR-08-W)
   return {
     key: "rain", name: "Rain", band: null, sev: 0,
-    line2: kind === "raining" ? "raining now" : kind === "rain_start" ? `rain in ${when}` : `rain ends in ${when}`,
+    line2: kind === "raining" ? "raining now" : kind === "rain_start" ? "rain starts" : "rain ends",
     line3: "forecast, approx", targetMs, approx: true, state: "ok",
   };
 }
@@ -108,7 +108,7 @@ function airRow(layer: Layer | undefined, now: number): CondRow | null {
 }
 
 function districtRow(
-  key: "fire" | "asthma", label: string, it: Item | undefined, bands: Set<string>, layer: Layer | undefined,
+  key: "fire" | "asthma", label: string, it: Item | undefined, bands: Set<string>, layer: Layer | undefined, now: number,
 ): CondRow | null {
   const band = word(it?.detail?.["band"], bands);
   if (!it || !band) return key === "fire" ? stateRow("fire", label, layer) : null;
@@ -116,7 +116,7 @@ function districtRow(
   const district = typeof d["district"] === "string" && DISTRICTS.has(d["district"]) ? d["district"] : null;
   const tb = word(d["tomorrow_band"], bands);
   const end = numOr(d["day_end_ts"]);
-  const hasTomorrow = tb !== null && end !== null;
+  const hasTomorrow = tb !== null && end !== null && end * 1000 > now; // a passed day end never reads 00:00 (WR-08-W)
   return {
     key, name: district ? `${label} · ${district}` : label, band, sev: sevOf(it.severity),
     line2: district ? `today · ${district} district` : "today",
@@ -124,21 +124,21 @@ function districtRow(
   };
 }
 
-function asthmaRow(layer: Layer | undefined): CondRow | null {
+function asthmaRow(layer: Layer | undefined, now: number): CondRow | null {
   const warn = find(layer, "vic:asthma_warning");
-  const fc = districtRow("asthma", "Thunderstorm asthma", find(layer, "vic:asthma"), ASTHMA_BANDS, layer);
+  const fc = districtRow("asthma", "Thunderstorm asthma", find(layer, "vic:asthma"), ASTHMA_BANDS, layer, now);
   if (!warn) return fc;
   // an issued warning replaces the forecast band, keeping the district facts
   return { ...(fc ?? { key: "asthma", name: "Thunderstorm asthma", line2: "warning in force", line3: "", targetMs: null, approx: false, state: "ok" }), band: "WARNING", sev: 3 };
 }
 
-function uvRow(profile: Profile): CondRow | null {
+function uvRow(profile: Profile, now: number): CondRow | null {
   const layer = profile.layers["uv_now"];
   const it = layer?.items[0];
   const band = word(it?.detail?.["band"], UV_BANDS);
   const idx = numOr(it?.detail?.["index"]);
   if (!it || !band || idx === null) return stateRow("uv", "UV index", layer);
-  const win = profile.layers["uv_window"]?.items.find((i) => i.target_ts !== null);
+  const win = profile.layers["uv_window"]?.items.find((i) => i.target_ts !== null && i.target_ts * 1000 > now);
   return {
     key: "uv", name: "UV index", band, sev: sevOf(it.severity), line2: `UV ${Math.round(idx)} · Melbourne`,
     line3: win ? win.name : "", targetMs: win && win.target_ts !== null ? win.target_ts * 1000 : null,
@@ -154,9 +154,9 @@ export function conditionRows(profile: Profile | null, nowMillis: number): CondR
     weatherRow(L["weather"], nowMillis),
     rainRow(L["weather"], nowMillis),
     airRow(L["air"], nowMillis),
-    districtRow("fire", "Fire danger", find(L["vic_conditions"], "vic:fire"), FIRE_BANDS, L["vic_conditions"]),
-    asthmaRow(L["vic_conditions"]),
-    uvRow(profile),
+    districtRow("fire", "Fire danger", find(L["vic_conditions"], "vic:fire"), FIRE_BANDS, L["vic_conditions"], nowMillis),
+    asthmaRow(L["vic_conditions"], nowMillis),
+    uvRow(profile, nowMillis),
   ].filter((r): r is CondRow => r !== null);
 }
 
@@ -293,6 +293,11 @@ export class ConditionsSheet {
   }
 
   private tick(now: number): void {
+    // a target passed while open: rebuild so the row rolls on or drops (WR-08-W)
+    if (this.countdowns.some((c) => c.target <= now)) {
+      this.render();
+      return;
+    }
     for (const c of this.countdowns) {
       const t = this.cdText(c.target, c.approx, now);
       if (c.el.textContent !== t) c.el.textContent = t;
