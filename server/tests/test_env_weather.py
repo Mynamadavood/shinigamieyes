@@ -74,7 +74,21 @@ async def test_gusts_unknown_code_and_rain_item(tmp_path):
     assert now_it.detail["cond"] is None and now_it.detail["wind_strong"] is True
     assert now_it.detail["display"] == "18° · feels 16° · gusts 52 km/h"
     assert rain.id == "weather:rain" and rain.name == "Rain starts"
-    assert rain.target_ts == T0 + 1800 and rain.detail == {"kind": "rain_start", "approx": True}
+    # the value stamped T0+1800 is the sum over (T0+900, T0+1800], so rain starts at T0+900
+    assert rain.target_ts == T0 + 900 and rain.detail == {"kind": "rain_start", "approx": True}
+
+
+@respx.mock
+async def test_rain_step_is_the_preceding_interval(tmp_path):
+    """Review WR-S1: the value stamped T0+900 covers (T0, T0+900], so it is raining now."""
+    body = json.loads(json.dumps(FIX))
+    body["minutely_15"]["precipitation"][1] = 0.4
+    respx.get(URL).respond(200, json=body)
+    ctx = ctx_for(tmp_path)
+    p = WeatherProvider()
+    await p.fetch_cell(ctx, snap_cell(LAT, LON))
+    rain = p.query(ctx, LAT, LON, T0 + 60).items[1]
+    assert rain.name == "Rain ends" and rain.target_ts == T0 + 900
 
 
 def test_wmo_table():

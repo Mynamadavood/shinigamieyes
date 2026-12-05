@@ -123,7 +123,8 @@ class WeatherProvider(Provider):
                 **common,
             )
         ]
-        rain = rain_item([tuple(s) for s in p["steps"]], now)
+        # review WR-S1: Open-Meteo stamps each 15-min sum at its END; shift to interval start
+        rain = rain_item([(t - STEP_S, mm) for t, mm in p["steps"]], now)
         if rain:
             kind, ts = rain
             detail = {"kind": kind, "approx": True}
