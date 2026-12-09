@@ -267,7 +267,7 @@ Plans:
   3. When the hazard feed is down or empty, the app says so with the feed age, never "all clear"
   4. David sees planes overhead (callsign, altitude, type), ISS/satellite pass countdowns, and Port Phillip ships (name, type, last seen)
 
-**Plans:** 9/13 plans executed
+**Plans:** 11/13 plans executed
 
 Plans:
 **Wave 1**
@@ -296,8 +296,8 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 05-10-PLAN.md — Plane and ship tags, cards and fitLayer (wave 6)
-- [ ] 05-11-PLAN.md — verify.sh hazards/sky/ships checks and privacy tests (wave 6)
+- [x] 05-10-PLAN.md — Plane and ship tags, cards and fitLayer (wave 6)
+- [x] 05-11-PLAN.md — verify.sh hazards/sky/ships checks and privacy tests (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -350,6 +350,6 @@ Plans:
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
 | 4. Environment, Grid/Water and Ranking | 16/16 | Complete    | 2026-12-05 |
-| 5. Hazards, Sky and Bay | 9/13 | In Progress|  |
+| 5. Hazards, Sky and Bay | 11/13 | In Progress|  |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
