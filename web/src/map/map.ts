@@ -1,4 +1,4 @@
-import { Map as MlMap, Marker, setWorkerUrl } from "maplibre-gl";
+import { Map as MlMap, Marker, setWorkerUrl, type FilterSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "../styles/map.css";
@@ -15,7 +15,7 @@ import { createFollow } from "./follow";
 import { Card } from "./card";
 import { BuildingSelector, buildingCardContent, buildingHeight, type BuildingMap } from "./buildings";
 import { createLongPress } from "./longpress";
-import { TagLayer, type TagOrigin } from "./tags";
+import { TagLayer, pointOf, type TagOrigin } from "./tags";
 import { EdgePointers, type PointerMapLike, type Rect } from "./edge-pointers";
 import type { Layer } from "../types";
 import { createFigureElement, createPinElement, setFigureAccuracy } from "./marker-figure";
@@ -27,13 +27,47 @@ const EASE_MS = 400;
 const FLY_MS = 600;
 const OFFLINE_COPY = "Map tiles unavailable offline";
 const DEFAULT_PEEK_PX = 144;
-const TAG_LAYERS = ["cameras_cctv", "cameras_road", "transit_stops", "transit_vehicles"] as const;
+const TAG_LAYERS = ["cameras_cctv", "cameras_road", "transit_stops", "transit_vehicles", "hazards"] as const;
+const HAZARD_SOURCE = "hazards";
 const BUILDING_MIN_ZOOM = 15;
 const DROPPED_LABEL = "Dropped pin";
 // touches that begin on these never start the long-press ring
 const UI_SELECTOR = ".tag, .map-tag, .card, .hud, .drawer, .marker-hit, .recenter, .maplibregl-ctrl";
 
 let workerSet = false;
+
+type Pt = [number, number];
+
+function validRing(r: unknown): r is Pt[] {
+  return (
+    Array.isArray(r) &&
+    r.length >= 3 &&
+    r.every((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]))
+  );
+}
+
+/** One MultiPolygon feature per hazard with rings and severity 1 or 3 (severity 0 is never drawn). */
+export function hazardFeatures(layer: Layer | undefined): unknown[] {
+  const out: unknown[] = [];
+  for (const it of layer?.items ?? []) {
+    const rings = it.detail?.["rings"];
+    if ((it.severity !== 1 && it.severity !== 3) || !Array.isArray(rings)) continue;
+    const polys = rings
+      .filter(validRing)
+      .map((r) => {
+        const first = r[0];
+        const last = r[r.length - 1];
+        return [first[0] === last[0] && first[1] === last[1] ? r : [...r, first]];
+      });
+    if (polys.length === 0) continue;
+    out.push({
+      type: "Feature",
+      properties: { severity: it.severity },
+      geometry: { type: "MultiPolygon", coordinates: polys },
+    });
+  }
+  return out;
+}
 
 /** Tile build id: fresh from the server, else the last stored value, else "0". */
 async function resolveBuild(): Promise<string> {
@@ -338,8 +372,39 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
   const updateRadar = (nowMs: number) => {
     if (styleReady) radar.update(radarLayer, nowMs, radarCal);
   };
+  // hazard areas: GeoJSON source `hazards`, drawn under the 3D buildings (D-01, UI-SPEC "Map paint").
+  // Colours mirror --c-red-deep, --c-red, --c-blue and --o-hazard-fill in tokens.css.
+  let hazardData: { type: "FeatureCollection"; features: unknown[] } = { type: "FeatureCollection", features: [] };
+  const syncHazards = () => {
+    if (!styleReady) return;
+    const src = map.getSource(HAZARD_SOURCE) as { setData(d: unknown): void } | undefined;
+    if (src) {
+      src.setData(hazardData);
+      return;
+    }
+    map.addSource(HAZARD_SOURCE, { type: "geojson", data: hazardData });
+    const before = map.getLayer("buildings-3d") ? "buildings-3d" : undefined;
+    const sev = (n: number): FilterSpecification => ["==", ["get", "severity"], n];
+    map.addLayer(
+      { id: "hazard-fill", type: "fill", source: HAZARD_SOURCE, filter: sev(3), paint: { "fill-color": "#7A0F15", "fill-opacity": 0.16 } },
+      before,
+    );
+    map.addLayer(
+      { id: "hazard-line", type: "line", source: HAZARD_SOURCE, filter: sev(3), paint: { "line-color": "#E0202A", "line-width": 2 } },
+      before,
+    );
+    // dash arrays are not data-driven, so the dashed blue advice outline is its own layer
+    map.addLayer(
+      {
+        id: "hazard-line-info", type: "line", source: HAZARD_SOURCE, filter: sev(1),
+        paint: { "line-color": "#5E8AA8", "line-width": 2, "line-dasharray": [2, 2] },
+      },
+      before,
+    );
+  };
   const onStyleReady = () => {
     styleReady = true;
+    syncHazards();
     if (ringPending) applyRing(ringPending);
     updateRadar(serverNowMs()); // the ticker's server-offset clock, never the phone's (WR-05-W)
   };
@@ -397,6 +462,11 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
       const out: Rect[] = [];
       const sr = radar.stampRect();
       if (sr) out.push(sr);
+      const note = document.querySelector<HTMLElement>(".hazards-note");
+      if (note && !note.hidden) {
+        const b = note.getBoundingClientRect();
+        out.push({ top: b.top, left: b.left, right: b.right, bottom: b.bottom });
+      }
       const r = document.querySelector(".recenter:not(.is-hidden)");
       if (!r) return out;
       const b = r.getBoundingClientRect();
@@ -426,6 +496,8 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
   const stopRadarTick = startTicker(updateRadar);
   let currentOrigin: TagOrigin = null;
   let lastStopItems: Item[] = [];
+  let lastTagItems: Item[] = [];
+  let lastHazards: Layer | undefined;
   let lastCardLayers: unknown[] = [];
 
   let current: MapView = { kind: "none" };
@@ -543,11 +615,10 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
 
   const STOP_EASE_MS = 600; // same as the edge pointer ease
   // ease (or jump) to a stop, turn follow off and open its card on arrival (D-06)
-  function goToStop(item: Item): boolean {
-    const g = item.geom as { type?: unknown; coordinates?: unknown } | null;
-    if (!g || g.type !== "Point" || !Array.isArray(g.coordinates)) return false;
-    const [lo, la] = g.coordinates as unknown[];
-    if (typeof lo !== "number" || typeof la !== "number" || !Number.isFinite(lo) || !Number.isFinite(la)) return false;
+  function goToItem(item: Item): boolean {
+    const at = pointOf(item);
+    if (!at) return false;
+    const [lo, la] = at;
     userPanned();
     const opts = { center: [lo, la] as [number, number], padding: { top: 0, left: 0, right: 0, bottom: bottomPadding() } };
     map.once("moveend", () => {
@@ -562,11 +633,21 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     setView,
     focusStop(stopId: number): boolean {
       const item = lastStopItems.find((it) => it.id === `stop:${stopId}`);
-      return item ? goToStop(item) : false;
+      return item ? goToItem(item) : false;
+    },
+    focusItem(itemId: string): boolean {
+      const item = lastTagItems.find((it) => it.id === itemId);
+      return item ? goToItem(item) : false;
     },
     setProfile(p) {
       radarLayer = p?.layers["radar"];
       updateRadar(serverNowMs());
+      const hz = p?.layers["hazards"];
+      if (hz !== lastHazards) {
+        lastHazards = hz;
+        hazardData = { type: "FeatureCollection", features: hazardFeatures(hz) };
+        syncHazards();
+      }
       // a frame for another layer leaves the tag layer objects untouched (applyLayer copies
       // references), so the tags (and any open tag card) are only reconciled when one changes
       const tagLayers = TAG_LAYERS.map((id) => p?.layers[id]);
@@ -575,6 +656,7 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
       if (tagsChanged) {
         const items: Item[] = [];
         for (const l of tagLayers) for (const it of l?.items ?? []) items.push(it);
+        lastTagItems = items;
         tags.update(items);
         lastStopItems = (p?.layers["transit_stops"]?.items ?? []).slice();
         pointers.update(lastStopItems, currentOrigin);

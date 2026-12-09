@@ -917,3 +917,112 @@ describe("radar overlay", () => {
     }
   });
 });
+
+describe("hazards on the map", () => {
+  const ORIGIN = { kind: "gps" as const, lat: -37.8, lon: 144.9, accuracy: 10 };
+  const ring = [[144.9, -37.8], [144.91, -37.8], [144.91, -37.79]];
+  const hazItem = (id: string, severity: number, over: Record<string, unknown> = {}, geom: unknown = { type: "Point", coordinates: [144.9015, -37.7985] }): any => ({
+    id, layer: "hazards", group: id, name: "Fire", verb: "hazard", target_ts: null, kind: "environment", severity,
+    detail: { kind: "grass_fire", level: "advice", dist_m: 100, dir: "NE", rings: [ring], ...over },
+    geom, fetched_at: 0, stale_after_s: null, computed: false,
+  });
+  const hazProfile = (items: any[]): any => ({
+    server_time: 0, rev: 1, location: { source: "gps", lat: null, lon: null }, layers: { hazards: mkLayer("hazards", items) },
+  });
+  const data = () => h.instance.sources["hazards"].setData.mock.calls.at(-1)![0];
+  const feats = (): any[] => data().features;
+
+  it("adds the source and under-building layers once, then updates the data", async () => {
+    const handle = (await createMap(mkDeps()))!;
+    h.instance.layers["buildings-3d"] = {};
+    h.instance.emit("style.load");
+    handle.setProfile(hazProfile([hazItem("haz:a", 3)]));
+    expect(h.instance.addSource.mock.calls.filter((c: any[]) => c[0] === "hazards")).toHaveLength(1);
+    const adds = h.instance.addLayer.mock.calls.filter((c: any[]) => String(c[0].id).startsWith("hazard-"));
+    expect(adds.map((c: any[]) => c[0].id)).toEqual(["hazard-fill", "hazard-line", "hazard-line-info"]);
+    for (const c of adds) expect(c[1]).toBe("buildings-3d");
+    expect(adds[0][0].filter).toEqual(["==", ["get", "severity"], 3]);
+    expect(adds[0][0].paint).toEqual({ "fill-color": "#7A0F15", "fill-opacity": 0.16 });
+    expect(adds[1][0].paint).toEqual({ "line-color": "#E0202A", "line-width": 2 });
+    expect(adds[2][0].paint).toEqual({ "line-color": "#5E8AA8", "line-width": 2, "line-dasharray": [2, 2] });
+    expect(adds[2][0].filter).toEqual(["==", ["get", "severity"], 1]);
+    handle.setProfile(hazProfile([hazItem("haz:b", 1)]));
+    expect(h.instance.addSource.mock.calls.filter((c: any[]) => c[0] === "hazards")).toHaveLength(1);
+    expect(feats()).toHaveLength(1);
+    expect(feats()[0].properties.severity).toBe(1);
+    handle.destroy();
+  });
+
+  it("draws no polygon for severity 0 or items without rings", async () => {
+    const handle = (await createMap(mkDeps()))!;
+    h.instance.emit("style.load");
+    handle.setProfile(hazProfile([hazItem("haz:z", 0), hazItem("haz:n", 1, { rings: null }), hazItem("haz:r", 3)]));
+    expect(feats()).toHaveLength(1);
+    expect(feats()[0].geometry.type).toBe("MultiPolygon");
+    expect(feats()[0].geometry.coordinates[0][0].at(-1)).toEqual(ring[0]);
+    handle.destroy();
+  });
+
+  it("applies data queued before the style loaded, and clears it when the layer goes", async () => {
+    const handle = (await createMap(mkDeps()))!;
+    handle.setProfile(hazProfile([hazItem("haz:r", 3)]));
+    expect(h.instance.sources["hazards"]).toBeUndefined();
+    h.instance.emit("style.load");
+    expect(h.instance.sources["hazards"].spec.data.features).toHaveLength(1);
+    handle.setProfile(profileWith([]));
+    expect(feats()).toEqual([]);
+    handle.destroy();
+  });
+
+  it("focusItem eases to a tagged hazard and opens its card; unknown ids return false", async () => {
+    const open = vi.spyOn(TagLayer.prototype, "openById");
+    const handle = (await createMap(mkDeps()))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(hazProfile([hazItem("haz:a", 3)]));
+    expect(handle.focusItem("haz:a")).toBe(true);
+    expect(h.instance.easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [144.9015, -37.7985] }));
+    h.instance.emit("moveend");
+    expect(open).toHaveBeenCalledWith("haz:a");
+    expect(handle.focusItem("haz:nope")).toBe(false);
+    open.mockRestore();
+    handle.destroy();
+  });
+
+  it("focusItem jumps under reduced motion", async () => {
+    const handle = (await createMap(mkDeps({ reducedMotion: true })))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(hazProfile([hazItem("haz:a", 1)]));
+    h.instance.easeTo.mockClear();
+    expect(handle.focusItem("haz:a")).toBe(true);
+    expect(h.instance.easeTo).not.toHaveBeenCalled();
+    expect(h.instance.jumpTo).toHaveBeenCalledWith(expect.objectContaining({ center: [144.9015, -37.7985] }));
+    handle.destroy();
+  });
+
+  it("keeps edge pointers out of a visible hazards note", async () => {
+    const readouts = document.createElement("div");
+    readouts.className = "readouts";
+    readouts.getBoundingClientRect = () => ({ top: 0, bottom: 60, left: 0, right: 400, width: 400, height: 60, x: 0, y: 0, toJSON() {} });
+    const drawer = document.createElement("div");
+    drawer.className = "drawer";
+    drawer.getBoundingClientRect = () => ({ top: 700, bottom: 844, left: 0, right: 400, width: 400, height: 144, x: 0, y: 700, toJSON() {} });
+    document.body.append(readouts, drawer);
+    const handle = (await createMap(mkDeps()))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(stopProfile([stopItem("far", 144.91, -37.8, 900)]));
+    const btn = () => document.querySelector<HTMLButtonElement>("button.edge-pointer:not(.leave)")!;
+    const before = [btn().style.getPropertyValue("--x"), btn().style.getPropertyValue("--y")];
+    const note = document.createElement("div");
+    note.className = "hazards-note";
+    note.getBoundingClientRect = () => ({ top: 0, bottom: 5000, left: 0, right: 5000, width: 5000, height: 5000, x: 0, y: 0, toJSON() {} });
+    document.body.appendChild(note);
+    note.hidden = true;
+    handle.setView(ORIGIN);
+    expect([btn().style.getPropertyValue("--x"), btn().style.getPropertyValue("--y")]).toEqual(before);
+    note.hidden = false;
+    handle.setView(ORIGIN);
+    // the note covers the whole clamp rectangle: no free slot, so the pointer leaves
+    expect(document.querySelector("button.edge-pointer:not(.leave)")).toBeNull();
+    handle.destroy();
+  });
+});

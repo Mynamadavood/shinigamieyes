@@ -36,5 +36,7 @@ export interface MapHandle {
   resize(): void;
   /** ease to a transit stop in the current profile and open its card; false when absent */
   focusStop(stopId: number): boolean;
+  /** ease to a tagged item (stop, hazard, camera) by id and open its card; false when it has no position */
+  focusItem(itemId: string): boolean;
   destroy(): void;
 }
