@@ -19,3 +19,66 @@
   .offgrid-banner { transition: none; }
 }
 .banner-slot.has-banner { height: auto; }
+.hazard-banner {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: var(--banner-hazard-h);
+  background: var(--c-red-deep);
+  border-top: var(--bw) solid var(--c-red);
+  border-bottom: var(--bw) solid var(--c-red);
+  border-left: var(--marker-w) solid var(--c-red);
+  color: var(--c-on-red);
+}
+.hazard-banner[hidden] { display: none; }
+.hazard-banner button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.hazard-banner button:active { background: var(--c-red); }
+.hazard-banner .hb-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--s-xs);
+  padding: 0 var(--s-md);
+  text-align: left;
+}
+.hazard-banner .hb-level { font-family: var(--f-title); font-size: 16px; }
+.hazard-banner .hb-detail {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hazard-banner .hb-dismiss {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hazard-banner .hb-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--close-box);
+  height: var(--close-box);
+  border: var(--bw) solid var(--c-on-red);
+  font-family: var(--f-mono);
+  font-size: 16px;
+  line-height: 1;
+}

@@ -159,4 +159,5 @@
   --switch-thumb: 16px;
   /* Phase 5 hazard area fill; mirrored in web/src/map/map.ts (hazard-fill) */
   --o-hazard-fill: 0.16;
+  --banner-hazard-h: 64px;
 }
