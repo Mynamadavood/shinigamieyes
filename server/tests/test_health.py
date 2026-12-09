@@ -147,3 +147,9 @@ async def test_health_hazards_default(client):
     body = (await client.get("/api/health")).json()
     assert body["hazards"] == {"state": "pending", "age_s": None}
     assert "emergency.vic.gov.au" not in json.dumps(body)
+
+
+async def test_health_planes_default(client):
+    body = (await client.get("/api/health")).json()
+    assert body["planes"] == {"state": "pending", "source": None, "budget_left": 450}
+    assert "adsb" not in json.dumps(body["planes"])

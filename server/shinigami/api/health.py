@@ -34,6 +34,7 @@ async def health(request: Request) -> dict:
     water = request.app.state.water
     water_age = None if water.last_ts is None else max(0, int(now - water.last_ts))
     hazards = request.app.state.hazards
+    planes = request.app.state.planes
     haz_age = None if hazards.last_ts is None else max(0, int(now - hazards.last_ts))
     return {
         "status": "ok",
@@ -52,6 +53,11 @@ async def health(request: Request) -> dict:
         "radar": {"age_s": radar_age},
         "water": {"state": water.state, "age_s": water_age},
         "hazards": {"state": hazards.state, "age_s": haz_age},
+        "planes": {
+            "state": planes.state,
+            "source": planes.source,
+            "budget_left": planes.budget_left(request.app.state.ctx),
+        },
     }
 
 
