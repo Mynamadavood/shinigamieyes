@@ -1,0 +1,422 @@
+{
+ "type": "FeatureCollection",
+ "properties": {
+  "lastUpdated": "2026-11-20T03:00:00Z",
+  "featureCount": 9,
+  "conditions": {
+   "fdr": {
+    "Central": "NO FORECAST",
+    "East Gippsland": "MODERATE",
+    "Mallee": "EXTREME",
+    "North Central": "MODERATE",
+    "North East": "MODERATE",
+    "Northern Country": "MODERATE",
+    "South West": "MODERATE",
+    "West and South Gippsland": "MODERATE",
+    "Wimmera": "HIGH"
+   },
+   "tfb": {
+    "Central": "NO - RESTRICTIONS MAY APPLY",
+    "East Gippsland": "NO - RESTRICTIONS MAY APPLY",
+    "Mallee": "NO - RESTRICTIONS MAY APPLY",
+    "North Central": "NO - RESTRICTIONS MAY APPLY",
+    "North East": "NO - RESTRICTIONS MAY APPLY",
+    "Northern Country": "NO - RESTRICTIONS MAY APPLY",
+    "South West": "NO - RESTRICTIONS MAY APPLY",
+    "West and South Gippsland": "NO - RESTRICTIONS MAY APPLY",
+    "Wimmera": "NO - RESTRICTIONS MAY APPLY"
+   },
+   "heat": {
+    "Central": "Not Declared",
+    "East Gippsland": "Not Declared",
+    "Mallee": "Not Declared",
+    "North Central": "Not Declared",
+    "North East": "Not Declared",
+    "Northern Country": "Not Declared",
+    "South West": "Not Declared",
+    "West and South Gippsland": "Not Declared",
+    "Wimmera": "Not Declared"
+   },
+   "asthma": {
+    "Central": "Minor",
+    "East Gippsland": "Minor",
+    "Mallee": "Minor",
+    "North Central": "Minor",
+    "North East": "Minor",
+    "Northern Country": "Minor",
+    "South West": "Minor",
+    "West and South Gippsland": "Minor",
+    "Wimmera": "Moderate"
+   },
+   "forecasts": [
+    {
+     "date": "2026-11-19T13:00:00.000Z",
+     "fdr": {
+      "Central": "NO FORECAST",
+      "East Gippsland": "MODERATE",
+      "Mallee": "EXTREME",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "HIGH"
+     },
+     "asthma": {
+      "Central": "Minor",
+      "East Gippsland": "Minor",
+      "Mallee": "Minor",
+      "North Central": "Minor",
+      "North East": "Minor",
+      "Northern Country": "Minor",
+      "South West": "Minor",
+      "West and South Gippsland": "Minor",
+      "Wimmera": "Moderate"
+     }
+    },
+    {
+     "date": "2026-11-20T13:00:00.000Z",
+     "fdr": {
+      "Central": "MODERATE",
+      "East Gippsland": "MODERATE",
+      "Mallee": "MODERATE",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "MODERATE"
+     },
+     "asthma": {
+      "Central": "Severe",
+      "East Gippsland": "Minor",
+      "Mallee": "Minor",
+      "North Central": "Minor",
+      "North East": "Minor",
+      "Northern Country": "Minor",
+      "South West": "Minor",
+      "West and South Gippsland": "Minor",
+      "Wimmera": "Minor"
+     }
+    },
+    {
+     "date": "2026-11-21T13:00:00.000Z",
+     "fdr": {
+      "Central": "MODERATE",
+      "East Gippsland": "MODERATE",
+      "Mallee": "MODERATE",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "MODERATE"
+     },
+     "asthma": {
+      "Central": "Minor",
+      "East Gippsland": "Minor",
+      "Mallee": "Minor",
+      "North Central": "Minor",
+      "North East": "Minor",
+      "Northern Country": "Minor",
+      "South West": "Minor",
+      "West and South Gippsland": "Minor",
+      "Wimmera": "Moderate"
+     }
+    },
+    {
+     "date": "2026-11-22T13:00:00.000Z",
+     "fdr": {
+      "Central": "MODERATE",
+      "East Gippsland": "MODERATE",
+      "Mallee": "MODERATE",
+      "North Central": "MODERATE",
+      "North East": "MODERATE",
+      "Northern Country": "MODERATE",
+      "South West": "MODERATE",
+      "West and South Gippsland": "MODERATE",
+      "Wimmera": "MODERATE"
+     }
+    }
+   ]
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "GeometryCollection",
+    "geometries": [
+     {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         144.9431,
+         -37.833600000000004
+        ],
+        [
+         144.9831,
+         -37.833600000000004
+        ],
+        [
+         144.9831,
+         -37.7936
+        ],
+        [
+         144.9431,
+         -37.7936
+        ],
+        [
+         144.9431,
+         -37.833600000000004
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "WATCH AND ACT - Bushfire - Prepare to Leave",
+    "contact": "test@example.invalid",
+    "feedType": "warning",
+    "id": "W-WATCH-1",
+    "category1": "Watch and Act",
+    "category2": "Bushfire",
+    "action": "Prepare to Leave",
+    "location": "Test Area",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "GeometryCollection",
+    "geometries": [
+     {
+      "type": "Point",
+      "coordinates": [
+       145.0275,
+       -37.7626
+      ]
+     }
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "EMERGENCY WARNING - Bushfire - Leave Now",
+    "contact": "test@example.invalid",
+    "feedType": "warning",
+    "id": "W-EMERG-1",
+    "category1": "Emergency Warning",
+    "category2": "Bushfire",
+    "action": "Leave Now",
+    "location": "Test Area",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "GeometryCollection",
+    "geometries": [
+     {
+      "type": "Point",
+      "coordinates": [
+       144.9631,
+       -37.8586
+      ]
+     }
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "ADVICE - Flood - Stay Informed",
+    "contact": "test@example.invalid",
+    "feedType": "warning",
+    "id": "W-ADV-1",
+    "category1": "Advice",
+    "category2": "Flood",
+    "action": "Stay Informed",
+    "location": "Test Area",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.9403,
+     -37.8136
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "",
+    "contact": "test@example.invalid",
+    "feedType": "incident",
+    "id": "I-BURN-1",
+    "category1": "Planned Burn",
+    "category2": "Planned Burn",
+    "status": "Patrolled",
+    "location": "Test Street  Town\u0007",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "GeometryCollection",
+    "geometries": [
+     {
+      "type": "Point",
+      "coordinates": [
+       144.9971,
+       -37.8136
+      ]
+     }
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "EVACUATION NOTICE PENDING - Bushfire - Stay Informed",
+    "contact": "test@example.invalid",
+    "feedType": "warning",
+    "id": "W-UNK-1",
+    "category1": "Evacuation Notice Pending",
+    "category2": "Bushfire",
+    "action": "Stay Informed",
+    "location": "Test Area",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     145.0114,
+     -37.7754
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "",
+    "contact": "test@example.invalid",
+    "feedType": "incident",
+    "id": "I-GRASS-1",
+    "category1": "Fire",
+    "category2": "Grass",
+    "status": "Not Yet Under Control",
+    "location": "Test Street  Town\u0007",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.9631,
+     -37.5436
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "",
+    "contact": "test@example.invalid",
+    "feedType": "incident",
+    "id": "I-FAR-1",
+    "category1": "Rescue",
+    "category2": "Rescue",
+    "status": "Responding",
+    "location": "Test Street  Town\u0007",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "GeometryCollection",
+    "geometries": [
+     {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         144.77,
+         -38.18
+        ],
+        [
+         144.83,
+         -38.18
+        ],
+        [
+         144.83,
+         -38.12
+        ],
+        [
+         144.77,
+         -38.12
+        ],
+        [
+         144.77,
+         -38.18
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "",
+    "contact": "test@example.invalid",
+    "feedType": "incident",
+    "id": "I-GALE-1",
+    "category1": "Met",
+    "category2": "Gale",
+    "status": null,
+    "location": "Test Street  Town\u0007",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "sourceTitle": "FIXTURE-SOURCE-TITLE",
+    "webBody": "FIXTURE-WEB-BODY",
+    "cap": "FIXTURE-CAP-XML",
+    "text": "",
+    "contact": "test@example.invalid",
+    "feedType": "incident",
+    "id": "I-NOGEO-1",
+    "category1": "Fire",
+    "category2": "Grass",
+    "status": "Responding",
+    "location": "Test Street  Town\u0007",
+    "updated": "2026-12-09T01:00:00Z"
+   }
+  }
+ ],
+ "_note": "Watch and Act / Emergency Warning / unknown-level features are synthetic per D-11; replace with a recorded sample when one appears."
+}

@@ -101,6 +101,23 @@ def parse_conditions(feed: dict, now: float) -> dict:
     return {"day_end_ts": day_end, "warning": warning, "districts": districts}
 
 
+class VicFeed:
+    """One capped VicEmergency GET shared by every provider that reads the feed (<= 1 per 60 s)."""
+
+    def __init__(self) -> None:
+        self._cache: tuple[float, dict] | None = None
+        self._lock = asyncio.Lock()
+
+    async def get(self, ctx: ProviderContext) -> tuple[float, dict]:
+        async with self._lock:
+            now = ctx.clock()
+            if self._cache and now - self._cache[0] < SHARED_TTL_S:
+                return self._cache
+            feed = await get_json(ctx.http, URL, MAX_BYTES, timeout=15)
+            self._cache = (now, feed)
+            return self._cache
+
+
 class VicConditionsProvider(Provider):
     meta = ProviderMeta(
         id="vic_conditions",
@@ -110,18 +127,15 @@ class VicConditionsProvider(Provider):
         attribution=ATTRIBUTION,
     )
 
-    def __init__(self) -> None:
-        self._cache: tuple[float, dict] | None = None
-        self._lock = asyncio.Lock()
+    def __init__(self, feed: "VicFeed | None" = None) -> None:
+        self.feed = feed or VicFeed()
+        self._parsed: tuple[float, dict] | None = None  # keyed by feed fetched_at
 
     async def _shared(self, ctx: ProviderContext) -> dict:
-        async with self._lock:
-            now = ctx.clock()
-            if self._cache and now - self._cache[0] < SHARED_TTL_S:
-                return self._cache[1]
-            parsed = parse_conditions(await get_json(ctx.http, URL, MAX_BYTES), now)
-            self._cache = (now, parsed)
-            return parsed
+        fetched_at, raw = await self.feed.get(ctx)
+        if self._parsed is None or self._parsed[0] != fetched_at:
+            self._parsed = (fetched_at, parse_conditions(raw, fetched_at))
+        return self._parsed[1]
 
     async def fetch_cell(self, ctx: ProviderContext, cell: Cell) -> None:
         parsed = await self._shared(ctx)

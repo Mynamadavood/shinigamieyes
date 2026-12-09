@@ -10,6 +10,7 @@ from shinigami.providers.base import ProviderContext
 from shinigami.providers.vic_conditions import (
     URL,
     VicConditionsProvider,
+    VicFeed,
     district_for,
     parse_conditions,
 )
@@ -154,6 +155,17 @@ async def test_shared_cache_60s(tmp_path):
     now[0] += 31
     await p.fetch_cell(ctx, snap_cell(*CBD))
     assert route.call_count == 2
+
+
+@respx.mock
+async def test_two_providers_share_one_feed(tmp_path):
+    route = respx.get(URL).respond(200, json=FIX)
+    ctx = ctx_for(tmp_path, lambda: T0)
+    feed = VicFeed()
+    a, b = VicConditionsProvider(feed), VicConditionsProvider(feed)
+    await a.fetch_cell(ctx, snap_cell(*CBD))
+    await b.fetch_cell(ctx, snap_cell(*MALLEE))
+    assert route.call_count == 1
 
 
 @respx.mock
