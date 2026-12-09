@@ -81,3 +81,28 @@ describe("rankStrip", () => {
     expect(rankStrip([], NOW)).toEqual([]);
   });
 });
+
+describe("rankStrip hazards", () => {
+  const hz = (id: string, level: string | null, dist: number, sev: 0 | 1 | 3, extra: Partial<RowVM> = {}) =>
+    row(id, null, { it: { layer: "hazards", severity: sev, detail: { level, dist_m: dist } }, ...extra });
+  const feedRow = row("haz:feed", null, { tail: 1, none: true, infoOnly: true, it: { layer: "hazards", detail: { feed: true } } });
+
+  it("severity-3 hazard takes slot 1 with redBand, nearest first among reds", () => {
+    const out = rankStrip([dep("d", 1), hz("far", "watch_and_act", 9000, 3), hz("near", "emergency_warning", 3000, 3)], NOW);
+    expect(ids(out)).toEqual(["near", "far", "d"]);
+    expect(out[0].redBand).toBe(true);
+  });
+
+  it("advice within 10 km is action-soon; at 15 km it is info", () => {
+    const info = row("sun", NOW + 5 * MIN);
+    expect(ids(rankStrip([info, hz("adv", "advice", 9000, 1)], NOW))).toEqual(["adv", "sun"]);
+    expect(ids(rankStrip([info, hz("adv", "advice", 15000, 1)], NOW))).toEqual(["sun", "adv"]);
+    expect(ids(rankStrip([hz("b", "unknown", 8000, 1), hz("a", "unknown", 2000, 1), info], NOW))).toEqual(["a", "b", "sun"]);
+  });
+
+  it("tail rows come last and may take slot 2 when only one other row exists", () => {
+    expect(ids(rankStrip([feedRow, dep("d", 1)], NOW))).toEqual(["d", "haz:feed"]);
+    const out = rankStrip([feedRow, row("v1", null), row("v2", null), row("v3", null)], NOW);
+    expect(ids(out)).toEqual(["v1", "v2", "v3", "haz:feed"]);
+  });
+});

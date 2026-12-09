@@ -430,3 +430,21 @@ describe("selectVisible env rows (04-07)", () => {
     expect(selectVisible(lprof({ grid: { status: "error", items: [] } }), NOW)[0].kindTag).toBe("grid · unavailable");
   });
 });
+
+describe("selectVisible hazards", () => {
+  it("returns hazardRows (geom items included) and the generic loop adds nothing", () => {
+    const hz = (id: string, extra: Partial<Item>): Item =>
+      item({ id, layer: "hazards", group: id, fetched_at: 1000, ...extra });
+    const p = prof([]);
+    p.layers.hazards = {
+      id: "hazards", status: "fresh", rev: 1, as_of: 1000, attribution: "",
+      items: [
+        hz("haz:a", { severity: 1, geom: { type: "Point", coordinates: [144.9, -37.8] }, detail: { kind: "flood", level: "advice", dist_m: 2000, dir: "N" } }),
+        hz("haz:feed", { group: "feed", detail: { feed: true, info_only: true, state: "ok", count_near: 1, as_of: 1000 } }),
+      ],
+    };
+    const rows = selectVisible(p, NOW).filter((r) => r.item.layer === "hazards");
+    expect(rows.map((r) => r.id)).toEqual(["haz:a", "haz:feed"]);
+    expect(rows[0].name).toBe("Flood");
+  });
+});

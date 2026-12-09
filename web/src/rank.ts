@@ -19,24 +19,29 @@ function actionMs(r: RowVM, nowMs: number): number {
     if ((d.kind === "rain_start" || d.kind === "rain_end") && r.targetMs !== null) return r.targetMs - nowMs;
   }
   if (r.item.layer === "uv_window" && r.targetMs !== null) return r.targetMs - nowMs;
+  if (r.item.layer === "hazards" && (d.level === "advice" || d.level === "unknown") && hazDist(r) <= 10_000) return 0;
   return Infinity;
 }
+
+const hazDist = (r: RowVM): number => (r.item.layer === "hazards" && typeof r.item.detail?.dist_m === "number" ? r.item.detail.dist_m : Infinity);
 
 const byId = (a: RowVM, b: RowVM): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** "Soonest that needs action" order for the next strip (D-10..D-12, D-24). Returns new row copies. */
 export function rankStrip(rows: RowVM[], nowMs: number): RowVM[] {
-  const copies = rows.map((r) => ({ ...r }));
+  const all = rows.map((r) => ({ ...r }));
+  const copies = all.filter((r) => r.tail === undefined);
+  const tailRows = all.filter((r) => r.tail !== undefined).sort((a, b) => (a.tail as number) - (b.tail as number) || byId(a, b));
   const red = copies.filter(isRed);
   const rest = copies.filter((r) => !isRed(r));
   const act = new Map(rest.map((r) => [r, actionMs(r, nowMs)]));
   const soon = rest.filter((r) => Number.isFinite(act.get(r)));
   const info = rest.filter((r) => !Number.isFinite(act.get(r)));
-  red.sort((a, b) => (a.targetMs ?? nowMs) - (b.targetMs ?? nowMs) || b.item.severity - a.item.severity || byId(a, b));
-  soon.sort((a, b) => (act.get(a) as number) - (act.get(b) as number) || byId(a, b));
+  red.sort((a, b) => (a.targetMs ?? nowMs) - (b.targetMs ?? nowMs) || b.item.severity - a.item.severity || hazDist(a) - hazDist(b) || byId(a, b));
+  soon.sort((a, b) => (act.get(a) as number) - (act.get(b) as number) || hazDist(a) - hazDist(b) || byId(a, b));
   const timed = info.filter((r) => r.targetMs !== null).sort((a, b) => (a.targetMs as number) - (b.targetMs as number) || byId(a, b));
-  const valued = info.filter((r) => r.targetMs === null).sort(byId);
-  const ordered = [...red, ...soon, ...timed, ...valued];
+  const valued = info.filter((r) => r.targetMs === null).sort((a, b) => hazDist(a) - hazDist(b) || byId(a, b));
+  const ordered = [...red, ...soon, ...timed, ...valued, ...tailRows];
 
   const strip: RowVM[] = [];
   const overflow: RowVM[] = [];
