@@ -56,7 +56,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const banner = () => root.querySelector(".banner-slot")!.firstElementChild as HTMLElement;
+const banner = () => root.querySelector(".offgrid-banner") as HTMLElement;
 const geolocation = { getCurrentPosition: vi.fn() } as unknown as Geolocation;
 
 async function bootApp(fetchImpl: typeof fetch) {
@@ -713,13 +713,14 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 100);
     await vi.advanceTimersByTimeAsync(100);
   };
+  const focusItem = vi.fn((_id: string) => false);
   async function run(p: Profile, t: Record<string, boolean> | null, cachedSet = false) {
     if (t) vi.mocked(idbGet).mockImplementation(saved(t) as never);
     if (!cachedSet) vi.mocked(loadCachedProfile).mockResolvedValue(null);
     vi.mocked(loadLastSync).mockResolvedValue(null);
     const setProfile = vi.fn();
     const mapLoader = vi.fn(async () => ({
-      createMap: async () => ({ setView: vi.fn(), setProfile, resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem: vi.fn(() => false) }),
+      createMap: async () => ({ setView: vi.fn(), setProfile, resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem }),
     }));
     const fetchImpl = vi.fn(async (u: string) => (isProfile(u) ? json(p) : json([]))) as unknown as typeof fetch;
     const app = await (async () => {
@@ -856,6 +857,93 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     it("no credit without a hazards layer", async () => {
       await run(condProfile(), null);
       expect(root.querySelector(".footer-attrib")!.textContent).not.toContain(credit);
+    });
+  });
+
+  describe("hazard banner (05-08)", () => {
+    const warn = (id: string, rank: number, extra: Record<string, unknown> = {}) =>
+      mkItem("hazards", id, id, {
+        computed: false, severity: 3,
+        detail: { kind: "bushfire", level: rank === 3 ? "emergency_warning" : "watch_and_act", banner: true, rank, dist_m: 4200, dir: "NE", covers: false, ...extra },
+      });
+    const hazLayer = (items: any[], status: "fresh" | "stale" = "fresh") => ({
+      id: "hazards", status, rev: 1, as_of: nowS(), attribution: "",
+      items: [...items, mkItem("hazards", "haz:feed", "feed", { computed: false, detail: { feed: true, info_only: true, state: status === "stale" ? "stale" : "ok", count_near: items.length, as_of: nowS() - 600 } })],
+    }) as unknown as Layer;
+    const withHaz = (items: any[], status: "fresh" | "stale" = "fresh", source = "default"): Profile => {
+      const p = condProfile();
+      p.layers["hazards"] = hazLayer(items, status);
+      p.location = { source, lat: null, lon: null } as Profile["location"];
+      return p;
+    };
+    const hb = () => root.querySelector<HTMLElement>(".hazard-banner")!;
+    beforeEach(() => focusItem.mockClear());
+    afterEach(() => vi.mocked(idbSet).mockClear());
+
+    it("shows on first paint from the cache, before any fetch resolves", async () => {
+      vi.mocked(idbGet).mockImplementation((() => Promise.resolve(undefined)) as never);
+      vi.mocked(loadCachedProfile).mockResolvedValue({ profile: withHaz([warn("haz:a", 2)]), key: "" });
+      vi.mocked(loadLastSync).mockResolvedValue(null);
+      const fetchImpl = vi.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+      void boot(root, { fetchImpl, EventSourceImpl: ES, geolocation, hero: false });
+      await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 100);
+      expect(hb().hidden).toBe(false);
+      expect(hb().textContent).toContain("WATCH AND ACT");
+      expect(root.querySelector(".banner-slot")!.firstElementChild).toBe(hb());
+      vi.mocked(loadCachedProfile).mockImplementation(() => new Promise(() => {}));
+    });
+
+    it("with Hazards off the banner still shows, and so does the stale note", async () => {
+      await run(withHaz([warn("haz:a", 3)], "stale"), { hazards: false });
+      expect(hb().hidden).toBe(false);
+      expect(hb().textContent).toMatch(/12m old|1\dm old/);
+      expect(root.querySelector<HTMLElement>(".hazards-note")!.hidden).toBe(false);
+    });
+
+    it("dismiss hides, persists {id: rank}, and a later rise to rank 3 shows it again", async () => {
+      await run(withHaz([warn("haz:a", 2)]), null);
+      vi.mocked(idbSet).mockClear();
+      hb().querySelector<HTMLButtonElement>(".hb-dismiss")!.click();
+      expect(hb().hidden).toBe(true);
+      expect(idbSet).toHaveBeenCalledWith("hazard-dismissed:v1", { "haz:a": 2 });
+      FakeES.all.at(-1)!.emit("layer", hazLayer([warn("haz:a", 2)]));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(hb().hidden).toBe(true);
+      FakeES.all.at(-1)!.emit("layer", { ...hazLayer([warn("haz:a", 3)]), rev: 2 });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(hb().hidden).toBe(false);
+      expect(hb().textContent).toContain("EMERGENCY WARNING");
+    });
+
+    it("banner body and hazard rows collapse the drawer and focus the item; the feed row does not", async () => {
+      await run(withHaz([warn("haz:a", 2)]), null);
+      const handle = root.querySelector<HTMLElement>(".drawer-handle")!;
+      const expanded = () => handle.getAttribute("aria-expanded");
+      const toggle = () => {
+        handle.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        handle.dispatchEvent(new Event("pointerup", { bubbles: true }));
+      };
+      toggle();
+      expect(expanded()).toBe("true");
+      hb().querySelector<HTMLButtonElement>(".hb-body")!.click();
+      expect(expanded()).toBe("false");
+      expect(focusItem).toHaveBeenLastCalledWith("haz:a");
+      focusItem.mockClear();
+      toggle();
+      expect(expanded()).toBe("true");
+      const rows = [...root.querySelectorAll<HTMLElement>(".next-list [role='button'], .next-list .row")];
+      const rowOf = (txt: string) => rows.find((r) => r.textContent?.includes(txt));
+      rowOf("Bushfire")!.click();
+      expect(focusItem).toHaveBeenCalledWith("haz:a");
+      expect(expanded()).toBe("false");
+      focusItem.mockClear();
+      rowOf("Hazards feed")?.click();
+      expect(focusItem).not.toHaveBeenCalled();
+    });
+
+    it("at a saved place the banner shows ~ distance", async () => {
+      await run(withHaz([warn("haz:a", 2)], "fresh", "pin"), null);
+      expect(hb().textContent).toContain("Bushfire · ~4 km NE");
     });
   });
 });

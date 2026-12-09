@@ -35,6 +35,12 @@ const EXPIRE_REDUCED_MS = 300;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LINK_LABEL = "Water storage unavailable here. Open Melbourne Water in Safari";
 
+/** Departure and end rows, plus hazard rows (not the feed row) which focus the map (05-08). */
+function rowTappable(vm: RowVM): boolean {
+  if (vm.transit === true) return !vm.none && (vm.stopId != null || vm.endRow === true);
+  return vm.item.layer === "hazards" && !vm.none && vm.link === undefined;
+}
+
 function reducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -78,7 +84,7 @@ export class NextList {
     const els: RowEls = { root, name, count, kind, fresh, live, note, leave, leaveWords, leaveVal, chip, warn: null, isLink: link, bandEl: null, bandSev: 0, vm: null, labelMinute: -1, targetMs: null };
     const tap = (): void => {
       const vm = els.vm;
-      if (vm && vm.transit && !vm.none && (vm.stopId != null || vm.endRow === true) && this.opts.onRowTap) this.opts.onRowTap(vm);
+      if (vm && rowTappable(vm) && this.opts.onRowTap) this.opts.onRowTap(vm);
     };
     root.addEventListener("click", tap);
     root.addEventListener("keydown", (e) => {
@@ -316,7 +322,7 @@ export class NextList {
       }
       this.updateWarn(r, vm);
       if (vm.link !== undefined) r.root.setAttribute("href", vm.link);
-      const tappable = vm.transit === true && !vm.none && (vm.stopId != null || vm.endRow === true);
+      const tappable = rowTappable(vm);
       if (tappable && r.root.getAttribute("role") !== "button") {
         r.root.setAttribute("role", "button");
         r.root.tabIndex = 0;

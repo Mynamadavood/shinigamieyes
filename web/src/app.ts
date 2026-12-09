@@ -24,7 +24,9 @@ import { ConditionsSheet } from "./ui/conditions-sheet";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
 import { HazardsNote } from "./ui/hazards-note";
-import { hazardsNote } from "./hazards";
+import { HazardBanner } from "./ui/hazard-banner";
+import { bannerView, hazardsNote, loadDismissed, pickBanner, pruneDismissed, saveDismissed } from "./hazards";
+import type { Dismissed } from "./hazards";
 import { chipsFor } from "./chips";
 import { LayersSheet } from "./ui/layers-sheet";
 import { DEFAULT_TOGGLES, FAMILIES, applyToggles, loadToggles, rowVisible, saveToggles, visibleChips } from "./toggles";
@@ -182,7 +184,14 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     if (row.transit && !row.none && typeof row.stopId === "number") {
       drawer.collapse();
       mapHandle?.focusStop(row.stopId);
+      return;
     }
+    if (row.item.layer === "hazards" && !row.none && row.link === undefined) focusHazard(row.id);
+  };
+  /** Banner body and hazard rows: collapse the drawer, ease the map to the hazard, open its card (D-02). */
+  const focusHazard = (id: string): void => {
+    drawer.collapse();
+    mapHandle?.focusItem(id);
   };
   const list = new NextList(slots.listHost, { onRowTap: (row) => onRowTap(row) });
   const readouts = new Readouts(slots.readoutsLeft, slots.readoutsRight, {
@@ -192,6 +201,17 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const hazNote = new HazardsNote(slots.mapHost);
   const chipsRow = new ChipsRow(slots.chipSlot, { onTap: () => condSheet.open(profile, chipsRow.el) });
   const conn = createConnectivity();
+  /** Banner dismissals by item id -> the rank dismissed (D-02); in memory when storage fails. */
+  let dismissed: Dismissed = {};
+  // constructed first: it prepends, so the red warning sits above OFF-GRID
+  const hazBanner = new HazardBanner(slots.bannerSlot, {
+    onTap: (id) => focusHazard(id),
+    onDismiss: (id, rank) => {
+      dismissed = { ...dismissed, [id]: Math.max(rank, dismissed[id] ?? 0) };
+      void saveDismissed(dismissed);
+      render();
+    },
+  });
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
   let profile: Profile | null = null;
   let toggles: Toggles = { ...DEFAULT_TOGGLES };
@@ -364,7 +384,18 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     list.setState(deriveListState(ranked.length, profile !== null, conn.state()));
     list.update(ranked, now);
     readouts.update(rows, shown(), now, toggles.cameras);
-    hazNote.update(profile && toggles.hazards ? hazardsNote(profile, now) : null); // 05-08 adds the banner exception
+    // D-08: the banner reads the unfiltered profile, so the Hazards switch never hides it
+    const hz = profile?.layers["hazards"];
+    if (hz) {
+      const pruned = pruneDismissed(dismissed, hz);
+      if (pruned !== dismissed) {
+        dismissed = pruned;
+        void saveDismissed(dismissed);
+      }
+    }
+    const pick = pickBanner(hz, dismissed);
+    hazBanner.update(pick && hz && profile ? bannerView(hz, pick, now, profile.location.source === "pin") : null);
+    hazNote.update(profile && (toggles.hazards || hazBanner.isVisible()) ? hazardsNote(profile, now) : null);
     chipsRow.update(visibleChips(chipsFor(profile, now), toggles));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);
@@ -378,11 +409,22 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const bootStart = Date.now();
   // (2) cached-first: IndexedDB is read before any network request is started.
   const togglesP = loadToggles();
-  const [cached, lastSync, savedLoc, loadedToggles] = await withTimeout(
-    Promise.all([loadCachedProfile(), loadLastSync(), loadSavedState(), togglesP]),
+  const dismissedP = loadDismissed();
+  const [cached, lastSync, savedLoc, loadedToggles, loadedDismissed] = await withTimeout(
+    Promise.all([loadCachedProfile(), loadLastSync(), loadSavedState(), togglesP, dismissedP]),
     IDB_TIMEOUT_MS,
-    [null, null, undefined, DEFAULT_TOGGLES] as [CachedProfile | null, number | null, LocationState | undefined, Toggles],
+    [null, null, undefined, DEFAULT_TOGGLES, {}] as [CachedProfile | null, number | null, LocationState | undefined, Toggles, Dismissed],
   );
+  dismissed = { ...loadedDismissed, ...dismissed };
+  // a read slower than the boot race still applies, never lowering a dismissal made since
+  void dismissedP.then((d) => {
+    const merged = { ...dismissed };
+    for (const [k, v] of Object.entries(d)) merged[k] = Math.max(v, merged[k] ?? 0);
+    if (Object.keys(merged).length !== Object.keys(dismissed).length || Object.keys(merged).some((k) => merged[k] !== dismissed[k])) {
+      dismissed = merged;
+      render();
+    }
+  });
   toggles = { ...loadedToggles };
   strip.setSomeOff(FAMILIES.some((f) => !toggles[f]));
   // WR-02-W: if the shared race timed out, the saved switches still arrive; never save defaults over them
