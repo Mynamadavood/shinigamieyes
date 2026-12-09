@@ -19,6 +19,7 @@ from shinigami.providers.arpansa import ArpansaUvProvider
 from shinigami.providers.base import ProviderContext
 from shinigami.providers.cameras import CctvCameraProvider, RoadCameraProvider
 from shinigami.providers.grid import GridProvider
+from shinigami.providers.hazards import HazardsProvider
 from shinigami.providers.radar import RadarProvider
 from shinigami.providers.sun import SunProvider
 from shinigami.providers.transit import (
@@ -28,7 +29,7 @@ from shinigami.providers.transit import (
     TransitVehiclesProvider,
 )
 from shinigami.providers.uv_window import UvWindowProvider
-from shinigami.providers.vic_conditions import VicConditionsProvider
+from shinigami.providers.vic_conditions import VicConditionsProvider, VicFeed
 from shinigami.providers.water import WaterProvider
 from shinigami.providers.weather import WeatherProvider
 from shinigami.runtime import EventBus, Runtime
@@ -65,13 +66,16 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     oe_key = settings.openelectricity_api_key
     grid = GridProvider(oe_key.get_secret_value() if oe_key else None)
     radar = RadarProvider()
+    vic_feed = VicFeed()  # one capped VicEmergency GET shared by conditions and hazards
+    hazards = HazardsProvider(vic_feed)
     water = WaterProvider()  # probe 04-12: usable; WaterProvider(enabled=False) is link-out only
     providers = [
         SunProvider(),
         ArpansaUvProvider(),
         UvWindowProvider(),
         WeatherProvider(),
-        VicConditionsProvider(),
+        VicConditionsProvider(vic_feed),
+        hazards,
         air,
         grid,
         radar,
@@ -136,6 +140,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.grid = grid
     app.state.radar = radar
     app.state.water = water
+    app.state.hazards = hazards
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 

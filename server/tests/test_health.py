@@ -1,3 +1,4 @@
+import json
 import time
 
 import httpx
@@ -140,3 +141,9 @@ async def test_health_radar_age(client):
 
 async def test_health_water_default(client):
     assert (await client.get("/api/health")).json()["water"] == {"state": "ok", "age_s": None}
+
+
+async def test_health_hazards_default(client):
+    body = (await client.get("/api/health")).json()
+    assert body["hazards"] == {"state": "pending", "age_s": None}
+    assert "emergency.vic.gov.au" not in json.dumps(body)
