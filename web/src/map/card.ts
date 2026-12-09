@@ -43,6 +43,10 @@ export interface CardContent {
   caveats: string[];
   sections?: CardSection[];
   action?: { label: string; onClick(): void };
+  /** user-tapped link button (opens in a new tab); href is a constant, never from the payload */
+  link?: { text: string; href: string };
+  /** extra classes on the card root, e.g. "hazard red" */
+  cls?: string;
 }
 
 export interface CardOpts {
@@ -255,7 +259,7 @@ export class Card {
     const near = this.opts.near === true;
     this.stopCounting();
     this.root.replaceChildren();
-    this.root.className = near ? "card near" : "card";
+    this.root.className = ["card", near ? "near" : "", content.cls ?? ""].filter(Boolean).join(" ");
     this.root.setAttribute("aria-label", content.title);
 
     this.root.appendChild(row("card-title", content.title));
@@ -306,6 +310,15 @@ export class Card {
       b.textContent = label;
       b.addEventListener("click", onClick);
       this.root.appendChild(b);
+    }
+    if (content.link) {
+      const a = document.createElement("a");
+      a.className = "card-link";
+      a.textContent = content.link.text;
+      a.href = content.link.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      this.root.appendChild(a);
     }
     if (this.counts.length > 0 || this.timed.length > 0) {
       this.stopTicker = startTicker((now) => this.tick(now));

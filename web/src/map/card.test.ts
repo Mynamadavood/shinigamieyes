@@ -88,6 +88,22 @@ describe("Card", () => {
     caveats: ["Source: OpenStreetMap"],
   };
 
+  it("renders a link button that opens a new tab safely, and extra root classes", () => {
+    card.open(anchor, { ...content, link: { text: "Open VicEmergency", href: "https://emergency.vic.gov.au/respond/" }, cls: "hazard red" });
+    const d = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const a = d.querySelector<HTMLAnchorElement>("a.card-link")!;
+    expect(a.textContent).toBe("Open VicEmergency");
+    expect(a.getAttribute("href")).toBe("https://emergency.vic.gov.au/respond/");
+    expect(a.target).toBe("_blank");
+    expect(a.rel).toBe("noopener noreferrer");
+    expect(d.classList.contains("hazard")).toBe(true);
+    expect(d.classList.contains("red")).toBe(true);
+    card.close();
+    card.open(anchor, content);
+    expect(document.querySelector("a.card-link")).toBeNull();
+    expect(document.querySelector('[role="dialog"]')!.className).toBe("card");
+  });
+
   it("opens as a labelled dialog and renders text only", () => {
     card.open(anchor, { ...content, title: "<b>x</b>" });
     const d = document.querySelector<HTMLElement>('[role="dialog"]')!;
