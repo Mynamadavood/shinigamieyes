@@ -168,3 +168,27 @@ async def test_unreadable_cached_row_requests_refetch(app, client, fake_runtime)
     assert r.status_code == 200
     assert r.json()["layers"]["weather"]["status"] == "error"
     assert ("weather", cell) in fake_runtime.requests
+
+
+async def test_profile_with_all_providers_no_outbound(client, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(httpx.AsyncHTTPTransport, "handle_async_request", _boom)
+        m.setattr(httpx.HTTPTransport, "handle_request", _boom)
+        m.setattr(socket.socket, "connect", _boom)
+        r = await client.get("/api/profile", params={"lat": -37.8136, "lon": 144.9631})
+    assert r.status_code == 200
+    for lid in ("hazards", "planes", "satellites", "ships"):
+        assert lid in r.json()["layers"], lid
+
+
+async def test_saved_places_get_hazards_but_no_sky_or_bay(settings, transit_store_file):
+    _app, client, _rt, _pt = _transit_world(settings, transit_store_file)
+    for pid in ("pub", "home"):  # camera-enabled pin, then Home
+        r = await client.get("/api/profile", params={"place": pid})
+        assert r.status_code == 200
+        layers = r.json()["layers"]
+        assert "hazards" in layers, pid
+        for lid in ("planes", "satellites", "ships"):
+            assert lid not in layers, (pid, lid)
+        if pid == "home":
+            assert "distance_m" not in r.text

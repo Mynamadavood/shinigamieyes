@@ -91,3 +91,55 @@ async def test_env_providers_never_log_or_leak(settings, caplog):
     assert "-37.81" not in logs and "144.96" not in logs and cell.id not in logs
     blob = logs + " ".join(bodies)
     assert epa not in blob and oe not in blob
+
+
+async def test_sky_bay_providers_never_log_coords_keys_or_urls(settings, caplog):
+    import asyncio
+
+    import httpx
+    import respx
+    from pydantic import SecretStr
+    from shinigami.geo import snap_cell
+    from shinigami.main import create_app
+    from shinigami.providers import ships
+
+    caplog.set_level(logging.DEBUG)
+    key = "test-ais-key-not-real"
+    s = settings.model_copy(update={"aisstream_api_key": SecretStr(key)})
+    app = create_app(s, start_runtime=False)
+    ctx = app.state.ctx
+    cell = snap_cell(-37.81234, 144.96321)
+    mine = [
+        p for p in app.state.providers if p.meta.id in ("hazards", "planes", "satellites", "ships")
+    ]
+    assert len(mine) == 4
+    for status in (500, 200):
+        with respx.mock(assert_all_called=False) as router:
+            router.route().mock(return_value=httpx.Response(status, json={}))
+            for p in mine:
+                try:
+                    await (p.refresh(ctx) if p.meta.tier == "polled" else p.fetch_cell(ctx, cell))
+                except Exception:  # noqa: BLE001, S110  failure shapes are not under test
+                    pass
+                p.query(ctx, cell.lat, cell.lon, ctx.clock())
+
+    def boom(*a, **k):
+        raise OSError(f"wss://stream.aisstream.io {key} -37.81234")
+
+    async def no_sleep(_s):
+        raise asyncio.CancelledError
+
+    orig_connect, orig_sleep = ships.websockets.connect, ships._sleep
+    ships.websockets.connect, ships._sleep = boom, no_sleep
+    try:
+        sp = next(p for p in mine if p.meta.id == "ships")
+        try:
+            await ships.run_aisstream(ships.AisStore(), SecretStr(key), sp)
+        except asyncio.CancelledError:
+            pass
+    finally:
+        ships.websockets.connect, ships._sleep = orig_connect, orig_sleep
+
+    logs = " ".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))
+    for bad in ("-37.8", "144.9", key, "aisstream.io", "adsb", "celestrak", "https://"):
+        assert bad not in logs, bad
