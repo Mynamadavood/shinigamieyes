@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const idb = vi.hoisted(() => ({ store: new Map<string, unknown>(), fail: false }));
+vi.mock("idb-keyval", () => ({
+  get: async (k: string) => { if (idb.fail) throw new Error("idb"); return idb.store.get(k); },
+  set: async (k: string, v: unknown) => { if (idb.fail) throw new Error("idb"); idb.store.set(k, v); },
+}));
+
 import {
-  ACTION_WORDS, DIR_WORDS, HAZARD_NAMES, LEVEL_CHIPS, STATUS_WORDS, VICEMERGENCY_URL, hazDistText, hazardRows, hazardsNote,
+  ACTION_WORDS, DIR_WORDS, HAZARD_NAMES, LEVEL_CHIPS, STATUS_WORDS, VICEMERGENCY_URL, bannerView, hazDistText, hazardRows, hazardsNote,
+  loadDismissed, pickBanner, pruneDismissed, saveDismissed,
 } from "./hazards";
 import type { Item, Layer, LayerStatus, Profile } from "./types";
 
@@ -139,5 +147,72 @@ describe("never claims safety", () => {
     for (const r of hazardRows(prof(items.concat(feed("ok", 3))), NOW)) strings.push(r.name, r.kindTag, r.band ?? "");
     for (const s of strings) expect(s).not.toMatch(bad);
     expect(STATUS_WORDS.resolved).toBe("resolved");
+  });
+});
+
+describe("pickBanner and bannerView (05-08)", () => {
+  const b = (id: string, rank: number, dist_m: number, extra: Record<string, unknown> = {}) =>
+    haz(id, { banner: true, rank, dist_m, kind: "bushfire", level: rank === 3 ? "emergency_warning" : "watch_and_act", ...extra }, 3);
+  const layerOf = (items: Item[], status: LayerStatus = "fresh") => prof(items, status).layers["hazards"];
+
+  it("null without candidates; Advice never raises it", () => {
+    expect(pickBanner(layerOf([feed("ok", 0)]), {})).toBeNull();
+    expect(pickBanner(layerOf([haz("a", { level: "advice", dist_m: 2000, rank: 1 }, 1)]), {})).toBeNull();
+    expect(pickBanner(undefined, {})).toBeNull();
+  });
+
+  it("highest rank first, then nearest, then lowest id; counts the rest", () => {
+    const l = layerOf([b("w", 2, 4000), b("e", 3, 8000)]);
+    const p = pickBanner(l, {})!;
+    expect(p.item.id).toBe("haz:e");
+    expect(p.more).toBe(1);
+    expect(pickBanner(layerOf([b("a", 3, 9000), b("b", 3, 2000)]), {})!.item.id).toBe("haz:b");
+    expect(pickBanner(layerOf([b("b", 3, 2000), b("a", 3, 2000)]), {})!.item.id).toBe("haz:a");
+  });
+
+  it("dismissal holds at the same rank, lifts on a rise, and a new equal-or-higher id shows", () => {
+    expect(pickBanner(layerOf([b("w", 2, 4000)]), { "haz:w": 2 })).toBeNull();
+    expect(pickBanner(layerOf([b("w", 3, 4000)]), { "haz:w": 2 })!.rank).toBe(3);
+    expect(pickBanner(layerOf([b("w", 2, 4000), b("n", 2, 9000)]), { "haz:w": 2 })!.item.id).toBe("haz:n");
+    // a lower new warning does not break through a dismissed higher one
+    expect(pickBanner(layerOf([b("e", 3, 4000), b("n", 2, 1000)]), { "haz:e": 3 })).toBeNull();
+  });
+
+  it("pruneDismissed drops ids not in the layer", () => {
+    const l = layerOf([b("w", 2, 4000)]);
+    expect(pruneDismissed({ "haz:w": 2, "haz:gone": 3 }, l)).toEqual({ "haz:w": 2 });
+    const same = { "haz:w": 2 };
+    expect(pruneDismissed(same, l)).toBe(same);
+    expect(pruneDismissed({ "haz:w": 2 }, undefined)).toEqual({});
+  });
+
+  it("load/save round-trip, corrupt values ignored, failures swallowed", async () => {
+    idb.fail = false;
+    await saveDismissed({ "haz:a": 2 });
+    expect(await loadDismissed()).toEqual({ "haz:a": 2 });
+    idb.store.set("hazard-dismissed:v1", { "haz:a": "x", "haz:b": 3 });
+    expect(await loadDismissed()).toEqual({ "haz:b": 3 });
+    idb.store.set("hazard-dismissed:v1", "junk");
+    expect(await loadDismissed()).toEqual({});
+    idb.fail = true;
+    expect(await loadDismissed()).toEqual({});
+    await expect(saveDismissed({ x: 1 })).resolves.toBeUndefined();
+    idb.fail = false;
+  });
+
+  it("banner text: distance, more, covering, pin, stale age, spoken label", () => {
+    const l = layerOf([b("w", 2, 4200, { dir: "NE" }), b("x", 2, 9000)]);
+    const v = bannerView(l, pickBanner(l, {})!, NOW, false);
+    expect(v.detailText).toBe("Bushfire · 4.2 km NE · +1 more");
+    expect(v.levelText).toBe("WATCH AND ACT");
+    expect(v.ariaLabel).toBe("Watch and act: Bushfire, 4.2 kilometres north-east. Show on map");
+    const c = layerOf([b("f", 3, 0, { kind: "flood", covers: true })]);
+    const cv = bannerView(c, pickBanner(c, {})!, NOW, false);
+    expect(cv.detailText).toBe("Flood · here");
+    expect(cv.levelText).toBe("EMERGENCY WARNING");
+    const pl = layerOf([b("p", 2, 4200, { dir: "NE" })]);
+    expect(bannerView(pl, pickBanner(pl, {})!, NOW, true).detailText).toBe("Bushfire · ~4 km NE");
+    const st = layerOf([b("p", 2, 4200, { dir: "NE" }), feed("stale", 1, NOW_S - 720)], "stale");
+    expect(bannerView(st, pickBanner(st, {})!, NOW, false).detailText).toBe("Bushfire · 4.2 km NE · 12m old");
   });
 });

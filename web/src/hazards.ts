@@ -1,5 +1,6 @@
+import { get, set } from "idb-keyval";
 import { ageTag, isStale } from "./freshness";
-import { fmtDistance } from "./map/camera-card";
+import { fmtDistance, spokenDistance } from "./map/camera-card";
 import type { RowVM } from "./model";
 import type { Item, Layer, Profile } from "./types";
 
@@ -144,4 +145,87 @@ export function hazardsNote(profile: Profile, nowMs: number): string | null {
   if (f.state === "unavailable" || f.state === "empty") return `Hazards feed · ${f.state}`;
   if (f.state === "stale") return `Hazards feed · ${f.asOf === null ? "late" : ageTag(feedItem(f.asOf, nowMs), nowMs)}`;
   return null;
+}
+
+const DISMISS_KEY = "hazard-dismissed:v1";
+export type Dismissed = Record<string, number>;
+
+/** Anything not a finite number is ignored; storage failure gives {} (T-05-08-02). */
+export async function loadDismissed(): Promise<Dismissed> {
+  const out: Dismissed = {};
+  try {
+    const raw = (await get(DISMISS_KEY)) as unknown;
+    if (raw && typeof raw === "object") {
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+      }
+    }
+  } catch {
+    /* private mode / eviction: nothing dismissed, the banner just shows again */
+  }
+  return out;
+}
+
+export async function saveDismissed(d: Dismissed): Promise<void> {
+  try {
+    await set(DISMISS_KEY, { ...d });
+  } catch {
+    /* in memory only */
+  }
+}
+
+/** Drops ids no longer in the layer; returns the same object when nothing changed. */
+export function pruneDismissed(d: Dismissed, layer: Layer | undefined): Dismissed {
+  const ids = new Set(layer?.items.map((i) => i.id) ?? []);
+  const keys = Object.keys(d);
+  if (keys.every((k) => ids.has(k))) return d;
+  const out: Dismissed = {};
+  for (const k of keys) if (ids.has(k)) out[k] = d[k];
+  return out;
+}
+
+const rankOf = (i: Item): number => (typeof i.detail?.rank === "number" ? i.detail.rank : 0);
+const distOf = (i: Item): number => (typeof i.detail?.dist_m === "number" ? i.detail.dist_m : Infinity);
+
+export interface BannerPick { item: Item; rank: number; more: number }
+
+/**
+ * The warning the red banner shows (D-02): highest rank, nearest, lowest id. Dismissal holds while
+ * `dismissed[id] >= rank`; a new warning ranking below a dismissed one stays hidden too.
+ */
+export function pickBanner(layer: Layer | undefined, dismissed: Dismissed): BannerPick | null {
+  if (!layer) return null;
+  const cands = layer.items.filter((i) => i.detail?.banner === true && rankOf(i) >= 2);
+  const live = cands
+    .filter((i) => !((dismissed[i.id] ?? -Infinity) >= rankOf(i)))
+    .sort((a, b) => rankOf(b) - rankOf(a) || distOf(a) - distOf(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (!live.length) return null;
+  const best = rankOf(live[0]);
+  if (cands.some((i) => rankOf(i) > best && !live.includes(i))) return null;
+  return { item: live[0], rank: best, more: live.length - 1 };
+}
+
+export interface BannerView { id: string; rank: number; levelText: string; detailText: string; ariaLabel: string }
+
+/** Pure text for the banner; stale (feed late) appends the feed age (D-03). */
+export function bannerView(layer: Layer, pick: BannerPick, nowMs: number, approx: boolean): BannerView {
+  const d = pick.item.detail ?? {};
+  const name = HAZARD_NAMES[String(d.kind)] ?? "Incident";
+  const dist = hazDistText(d, approx);
+  const emergency = pick.rank >= 3;
+  const stale = layer.status === "stale";
+  const asOf = feedOf(layer).asOf;
+  let text = `${name} · ${dist}`;
+  if (pick.more > 0) text += ` · +${pick.more} more`;
+  if (stale) text += ` · ${asOf === null ? "late" : ageTag(feedItem(asOf, nowMs), nowMs)}`;
+  const dirWord = d.covers !== true && typeof d.dir === "string" ? DIR_WORDS[d.dir] : undefined;
+  const m = typeof d.dist_m === "number" && Number.isFinite(d.dist_m) ? d.dist_m : 0;
+  const far = approx ? `about ${Math.max(1, Math.round(m / 1000))} kilometres` : spokenDistance(m);
+  const where = d.covers === true ? "here" : `${far}${dirWord ? ` ${dirWord}` : ""}`;
+  return {
+    id: pick.item.id, rank: pick.rank,
+    levelText: emergency ? "EMERGENCY WARNING" : "WATCH AND ACT",
+    detailText: text,
+    ariaLabel: `${emergency ? "Emergency warning" : "Watch and act"}: ${name}, ${where}. Show on map`,
+  };
 }
