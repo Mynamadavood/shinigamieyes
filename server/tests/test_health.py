@@ -153,3 +153,8 @@ async def test_health_planes_default(client):
     body = (await client.get("/api/health")).json()
     assert body["planes"] == {"state": "pending", "source": None, "budget_left": 450}
     assert "adsb" not in json.dumps(body["planes"])
+
+
+async def test_health_satellites_default(client):
+    body = (await client.get("/api/health")).json()
+    assert body["satellites"] == {"elements_age_s": None, "state": "pending"}

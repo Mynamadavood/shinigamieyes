@@ -58,6 +58,7 @@ async def health(request: Request) -> dict:
             "source": planes.source,
             "budget_left": planes.budget_left(request.app.state.ctx),
         },
+        "satellites": request.app.state.satellites.health(request.app.state.ctx),
     }
 
 

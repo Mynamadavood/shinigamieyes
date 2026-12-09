@@ -22,6 +22,7 @@ from shinigami.providers.grid import GridProvider
 from shinigami.providers.hazards import HazardsProvider
 from shinigami.providers.planes import PlanesProvider
 from shinigami.providers.radar import RadarProvider
+from shinigami.providers.satellites import SatellitesProvider
 from shinigami.providers.sun import SunProvider
 from shinigami.providers.transit import (
     TransitDeparturesProvider,
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     vic_feed = VicFeed()  # one capped VicEmergency GET shared by conditions and hazards
     hazards = HazardsProvider(vic_feed)
     planes = PlanesProvider()
+    satellites = SatellitesProvider()
     water = WaterProvider()  # probe 04-12: usable; WaterProvider(enabled=False) is link-out only
     providers = [
         SunProvider(),
@@ -79,6 +81,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         VicConditionsProvider(vic_feed),
         hazards,
         planes,
+        satellites,
         air,
         grid,
         radar,
@@ -145,6 +148,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.water = water
     app.state.hazards = hazards
     app.state.planes = planes
+    app.state.satellites = satellites
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 
