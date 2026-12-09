@@ -38,5 +38,7 @@ export interface MapHandle {
   focusStop(stopId: number): boolean;
   /** ease to a tagged item (stop, hazard, camera) by id and open its card; false when it has no position */
   focusItem(itemId: string): boolean;
+  /** frame every rendered tag of a layer (planes, ships) plus David; false when none is rendered */
+  fitLayer(layerId: string): boolean;
   destroy(): void;
 }

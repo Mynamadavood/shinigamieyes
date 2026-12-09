@@ -15,6 +15,7 @@ vi.mock("maplibre-gl", () => {
     easeTo = vi.fn();
     flyTo = vi.fn();
     fitBounds = vi.fn();
+    cameraForBounds = vi.fn((..._a: unknown[]): any => ({ center: [144.9, -37.8], zoom: 13 }));
     isStyleLoaded = () => false;
     resize = vi.fn();
     triggerRepaint = vi.fn();
@@ -1024,5 +1025,65 @@ describe("hazards on the map", () => {
     // the note covers the whole clamp rectangle: no free slot, so the pointer leaves
     expect(document.querySelector("button.edge-pointer:not(.leave)")).toBeNull();
     handle.destroy();
+  });
+});
+
+describe("fitLayer", () => {
+  const ORIGIN = { kind: "gps" as const, lat: -37.8, lon: 144.9, accuracy: 10 };
+  const planeItem = (id: string, lon: number, lat: number): any => ({
+    id: `plane:${id}`, layer: "planes", group: "aircraft", name: id, verb: "", target_ts: null, kind: "aircraft", severity: 0,
+    detail: { callsign: id, alt_m: 1000, pos_ts: Date.now() / 1000, dist_m: 1000, dir: "N" },
+    geom: { type: "Point", coordinates: [lon, lat] }, fetched_at: 0, stale_after_s: null, computed: false,
+  });
+  const withLayer = (id: string, its: any[]): any => {
+    const p = profileWith([]);
+    p.layers[id] = { id, status: "fresh", rev: 1, as_of: 0, attribution: "", items: its };
+    return p;
+  };
+
+  it("fits the rendered planes plus David and returns true", async () => {
+    const handle = (await createMap(mkDeps()))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(withLayer("planes", [planeItem("A", 144.95, -37.75), planeItem("B", 144.97, -37.78), planeItem("C", 144.93, -37.7)]));
+    h.instance.fitBounds.mockClear();
+    expect(handle.fitLayer("planes")).toBe(true);
+    expect(h.instance.fitBounds).toHaveBeenCalledWith(
+      [[144.9, -37.8], [144.97, -37.7]],
+      expect.objectContaining({ duration: 600, padding: expect.objectContaining({ top: 48 }) }),
+    );
+  });
+
+  it("returns false and does not move when the layer has no rendered tags", async () => {
+    const handle = (await createMap(mkDeps()))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(withLayer("planes", [planeItem("A", 144.95, -37.75)]));
+    h.instance.fitBounds.mockClear();
+    h.instance.easeTo.mockClear();
+    expect(handle.fitLayer("ships")).toBe(false);
+    expect(h.instance.fitBounds).not.toHaveBeenCalled();
+    expect(h.instance.easeTo).not.toHaveBeenCalled();
+  });
+
+  it("uses duration 0 under reduced motion and holds a zoom floor of 11", async () => {
+    const handle = (await createMap(mkDeps({ reducedMotion: true })))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(withLayer("planes", [planeItem("A", 144.95, -37.75)]));
+    h.instance.fitBounds.mockClear();
+    handle.fitLayer("planes");
+    expect(h.instance.fitBounds).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ duration: 0 }));
+    h.instance.cameraForBounds.mockReturnValueOnce({ center: [145, -37.8], zoom: 8 });
+    handle.fitLayer("planes");
+    expect(h.instance.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 11, duration: 0 }));
+  });
+
+  it("turns following off after a fit", async () => {
+    const deps = mkDeps();
+    const handle = (await createMap(deps))!;
+    handle.setView(ORIGIN);
+    handle.setProfile(withLayer("planes", [planeItem("A", 144.95, -37.75)]));
+    const btn = deps.controls.querySelector("button.recenter")!;
+    expect(btn.classList.contains("is-hidden")).toBe(true);
+    handle.fitLayer("planes");
+    expect(btn.classList.contains("is-hidden")).toBe(false);
   });
 });

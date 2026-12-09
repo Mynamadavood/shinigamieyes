@@ -912,6 +912,11 @@ export class TagLayer {
     e.el.classList.add("selected");
   }
 
+  /** Positions of the rendered tags of one layer (for framing). */
+  renderedPoints(layerId: string): Array<[number, number]> {
+    return [...this.entries.values()].filter((e) => e.item.layer === layerId).map((e) => e.lngLat);
+  }
+
   /** Open the card for a rendered tag; false when that id has no tag. */
   openById(id: string): boolean {
     if (!this.entries.has(id)) return false;

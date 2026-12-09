@@ -27,7 +27,7 @@ const EASE_MS = 400;
 const FLY_MS = 600;
 const OFFLINE_COPY = "Map tiles unavailable offline";
 const DEFAULT_PEEK_PX = 144;
-const TAG_LAYERS = ["cameras_cctv", "cameras_road", "transit_stops", "transit_vehicles", "hazards"] as const;
+const TAG_LAYERS = ["cameras_cctv", "cameras_road", "transit_stops", "transit_vehicles", "hazards", "planes", "ships"] as const;
 const HAZARD_SOURCE = "hazards";
 const BUILDING_MIN_ZOOM = 15;
 const DROPPED_LABEL = "Dropped pin";
@@ -629,8 +629,33 @@ export async function createMap(deps: MapDeps): Promise<MapHandle | null> {
     return true;
   }
 
+  const FIT_MIN_ZOOM = 11;
+  function fitLayer(layerId: string): boolean {
+    const pts = tags.renderedPoints(layerId);
+    if (pts.length === 0) return false;
+    if (currentOrigin && currentOrigin !== "server") pts.push([currentOrigin.lon, currentOrigin.lat]);
+    userPanned();
+    const lons = pts.map((q) => q[0]);
+    const lats = pts.map((q) => q[1]);
+    const bounds: [[number, number], [number, number]] = [
+      [Math.min(...lons), Math.min(...lats)],
+      [Math.max(...lons), Math.max(...lats)],
+    ];
+    const padding = { top: 48, left: 48, right: 48, bottom: bottomPadding() + 48 };
+    const duration = deps.reducedMotion ? 0 : FLY_MS;
+    const cam = map.cameraForBounds(bounds, { padding });
+    if (cam && cam.zoom !== undefined && cam.zoom < FIT_MIN_ZOOM) {
+      // too spread out: hold the floor zoom on the middle rather than zooming out further
+      map.easeTo({ center: cam.center, zoom: FIT_MIN_ZOOM, padding, duration });
+    } else {
+      map.fitBounds(bounds, { padding, duration });
+    }
+    return true;
+  }
+
   return {
     setView,
+    fitLayer,
     focusStop(stopId: number): boolean {
       const item = lastStopItems.find((it) => it.id === `stop:${stopId}`);
       return item ? goToItem(item) : false;

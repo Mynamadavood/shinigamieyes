@@ -158,7 +158,7 @@ describe("lazy map wiring (02-08)", () => {
       return {
         createMap: async (d: unknown) => {
           captured = d;
-          return { setView, setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem: vi.fn(() => false) };
+          return { setView, setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem: vi.fn(() => false), fitLayer: vi.fn(() => false) };
         },
       };
     });
@@ -210,7 +210,7 @@ describe("departure row tap (D-06)", () => {
   it("collapses the drawer and focuses the stop on the map", async () => {
     const focusStop = vi.fn(() => true);
     const mapLoader = vi.fn(async () => ({
-      createMap: async () => ({ setView: vi.fn(), setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop, focusItem: vi.fn(() => false) }),
+      createMap: async () => ({ setView: vi.fn(), setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop, focusItem: vi.fn(() => false), fitLayer: vi.fn(() => false) }),
     }));
     const { Drawer } = await import("./ui/drawer");
     const collapse = vi.spyOn(Drawer.prototype, "collapse");
@@ -244,7 +244,7 @@ describe("departure row tap (D-06)", () => {
   it("non-departure rows never call focusStop", async () => {
     const focusStop = vi.fn(() => true);
     const mapLoader = vi.fn(async () => ({
-      createMap: async () => ({ setView: vi.fn(), setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop, focusItem: vi.fn(() => false) }),
+      createMap: async () => ({ setView: vi.fn(), setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop, focusItem: vi.fn(() => false), fitLayer: vi.fn(() => false) }),
     }));
     const t0 = Date.now();
     const fetchImpl = vi.fn(async (u: string) => (isProfile(u) ? json(profile([sunItem("sun-row", t0 + 600_000)])) : json([]))) as unknown as typeof fetch;
@@ -720,7 +720,7 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     vi.mocked(loadLastSync).mockResolvedValue(null);
     const setProfile = vi.fn();
     const mapLoader = vi.fn(async () => ({
-      createMap: async () => ({ setView: vi.fn(), setProfile, resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem }),
+      createMap: async () => ({ setView: vi.fn(), setProfile, resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem, fitLayer: vi.fn(() => false) }),
     }));
     const fetchImpl = vi.fn(async (u: string) => (isProfile(u) ? json(p) : json([]))) as unknown as typeof fetch;
     const app = await (async () => {
