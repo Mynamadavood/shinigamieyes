@@ -111,6 +111,18 @@ export function locationIdentity(key: string): string {
 
 const isExactLayer = (id: string): boolean => id.startsWith("cameras_") || id.startsWith("transit_");
 
+/** D-13: planes, satellites and ships are for live GPS and search only, never a saved place or Home. */
+const LIVE_ONLY_LAYERS = new Set(["planes", "satellites", "ships"]);
+
+const isPinKey = (key: string): boolean => new URLSearchParams(key).has("place");
+
+/** The profile without its live-only layers (D-13 client backstop). */
+export function stripLiveOnly(p: Profile): Profile {
+  const layers: Record<string, Layer> = {};
+  for (const [id, l] of Object.entries(p.layers)) if (!LIVE_ONLY_LAYERS.has(id)) layers[id] = l;
+  return { ...p, layers };
+}
+
 /** The profile without its cameras_* and transit_* layers (WR-W5, D-04 client backstop for camera-off places). */
 export function stripExactLayers(p: Profile): Profile {
   const layers: Record<string, Layer> = {};
@@ -209,6 +221,12 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     if (!id) return false;
     if (noCameraPlaces.has(id)) return true;
     return !places.some((pl) => pl.id === id && pl.cameras === true);
+  }
+
+  /** Every profile held, rendered or stored passes through here: live-only for pins, then camera-off. */
+  function guard(p: Profile, key: string): Profile {
+    const q = isPinKey(key) ? stripLiveOnly(p) : p;
+    return camerasOff(key) ? stripExactLayers(q) : q;
   }
 
   list.setState("loading");
@@ -377,7 +395,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
   const restoredKey = paramKey(toParams(savedLoc ?? { mode: "gps", gps: "locating" }));
   if (cached && cachedIdentity(cached) === locationIdentity(restoredKey)) {
     // the same fail-closed check as every other path (WR-W11): the places list is not loaded yet
-    profile = camerasOff(restoredKey) ? stripExactLayers(cached.profile) : cached.profile;
+    profile = guard(cached.profile, restoredKey);
     // the exact key it was fetched for: stream frames merge only while params match it
     profileKey = cached.key;
     renderLocation();
@@ -392,16 +410,15 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       places = l;
       sheet.setPlaces(l);
       if (!profile || profileKey === null) return;
-      if (camerasOff(profileKey)) {
-        // still camera-off: make sure nothing exact is on screen or stored (WR-W11)
-        const stripped = stripExactLayers(profile);
-        if (Object.keys(stripped.layers).length !== Object.keys(profile.layers).length) {
-          profile = stripped;
-          void saveProfile(stripped, profileKey);
-          syncMap();
-          render();
-        }
-      } else if (wasOff) {
+      // make sure nothing exact or live-only is on screen or stored (WR-W11, D-13)
+      const stripped = guard(profile, profileKey);
+      if (Object.keys(stripped.layers).length !== Object.keys(profile.layers).length) {
+        profile = stripped;
+        void saveProfile(stripped, profileKey);
+        syncMap();
+        render();
+      }
+      if (!camerasOff(profileKey) && wasOff) {
         // the list confirmed this place has cameras: fetch the layers that were held back
         void refetch();
       }
@@ -441,7 +458,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       setOffset(offsetMs);
       const place = new URLSearchParams(key).get("place");
       if (place && !Object.keys(p.layers).some(isExactLayer)) noCameraPlaces.add(place);
-      const safe = camerasOff(key) ? stripExactLayers(p) : p;
+      const safe = guard(p, key);
       profile = safe;
       profileKey = key;
       renderLocation();
@@ -484,7 +501,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     if (saveTimer !== undefined) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       if (profile && profileKey !== null) {
-        void saveProfile(camerasOff(profileKey) ? stripExactLayers(profile) : profile, profileKey);
+        void saveProfile(guard(profile, profileKey), profileKey);
       }
     }, SAVE_DEBOUNCE_MS);
   }
@@ -507,6 +524,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
           return;
         }
         if (isExactLayer(layer.id) && camerasOff(profileKey)) return; // WR-W5
+        if (LIVE_ONLY_LAYERS.has(layer.id) && isPinKey(profileKey)) return; // D-13
         profile = applyLayer(profile, layer);
         syncMap();
         render();

@@ -15,7 +15,7 @@ vi.mock("idb-keyval", () => ({
 
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import { loadCachedProfile, loadLastSync, saveProfile } from "./store";
-import { IDB_TIMEOUT_MS, REFETCH_MS, RESUME_MIN_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers } from "./app";
+import { IDB_TIMEOUT_MS, REFETCH_MS, RESUME_MIN_MS, boot, deriveListState, resetHeroPlayed, stripExactLayers, stripLiveOnly } from "./app";
 
 type SunItem = ReturnType<typeof sunItem>;
 const sunItem = (id: string, ts: number) => ({
@@ -418,6 +418,67 @@ describe("exact-layer backstop (WR-W5, D-04, D-21)", () => {
     FakeES.all.at(-1)!.emit("layer", transitLayer("transit_stops"));
     await vi.advanceTimersByTimeAsync(50);
     expect(root.textContent).toContain(NONE_NAME);
+  });
+});
+
+describe("live-only backstop (D-07, D-13)", () => {
+  const LIVE = ["planes", "satellites", "ships"];
+  const withLive = (p: Profile): Profile => ({
+    ...p,
+    layers: { ...p.layers, hazards: layer("hazards", 1), ...Object.fromEntries(LIVE.map((id) => [id, layer(id, 1)])) },
+  });
+  // the boot-time GPS fetch may save planes first; only saves under a place key matter here
+  const savedKeys = (pinOnly = false) =>
+    vi.mocked(saveProfile).mock.calls.filter((c) => !pinOnly || String(c[1]).includes("place=")).flatMap((c) => Object.keys(c[0].layers));
+  const places = [{ id: "work", label: "Work", cameras: true }];
+  const fetchWith = () =>
+    vi.fn(async (u: string) => (isProfile(u) ? json(withLive(profile([]))) : json(places))) as unknown as typeof fetch;
+
+  afterEach(() => {
+    vi.mocked(idbGet).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(loadCachedProfile).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(saveProfile).mockClear();
+  });
+
+  it("stripLiveOnly drops planes, satellites and ships and keeps hazards", () => {
+    const out = stripLiveOnly(withLive(profile([])));
+    expect(Object.keys(out.layers).sort()).toEqual(["hazards", "sun"]);
+  });
+
+  it("a fetched pin profile is saved without live-only layers, camera-enabled place included", async () => {
+    const app = await bootApp(fetchWith());
+    app.setLocationParams(new URLSearchParams({ place: "work" }));
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(vi.mocked(saveProfile).mock.calls.length).toBeGreaterThan(0);
+    expect(savedKeys(true)).toContain("hazards");
+    for (const id of LIVE) expect(savedKeys(true)).not.toContain(id);
+  });
+
+  it("a stream planes frame is ignored on a pin and merged on GPS", async () => {
+    const app = await bootApp(fetchWith());
+    app.setLocationParams(new URLSearchParams({ place: "work" }));
+    await vi.advanceTimersByTimeAsync(2500);
+    vi.mocked(saveProfile).mockClear();
+    FakeES.all.at(-1)!.emit("layer", layer("planes", 2));
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(savedKeys()).not.toContain("planes");
+    app.setLocationParams(new URLSearchParams({ lat: "1", lon: "2" }));
+    await vi.advanceTimersByTimeAsync(2500);
+    vi.mocked(saveProfile).mockClear();
+    FakeES.all.at(-1)!.emit("layer", layer("planes", 2));
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(savedKeys()).toContain("planes");
+  });
+
+  it("a cached pin profile containing ships is restored without it", async () => {
+    vi.mocked(idbGet).mockResolvedValue({ mode: "pin", gps: "off", pin: { id: "work", label: "Work", cameras: true } } as never);
+    vi.mocked(loadCachedProfile).mockResolvedValue({ profile: withLive(profile([])), key: "place=work" });
+    const fetchImpl = vi.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+    await bootApp(fetchImpl);
+    await vi.advanceTimersByTimeAsync(2500);
+    // the places list never arrives, so loadPlaces cannot be what stripped it
+    for (const c of vi.mocked(saveProfile).mock.calls) expect(Object.keys(c[0].layers)).not.toContain("ships");
+    expect(root.textContent).not.toContain("ships");
   });
 });
 
