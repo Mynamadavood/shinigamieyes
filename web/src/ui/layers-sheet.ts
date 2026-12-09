@@ -5,12 +5,14 @@ export const LAYERS_NOTE =
   "Red warnings always show, even when their layer is off. Hidden on this phone only; data keeps updating.";
 
 const COPY: Record<Family, [string, string]> = {
+  hazards: ["Hazards", "Fires, floods, storms and warnings"],
   cameras: ["Cameras", "CCTV and road safety cameras"],
   transit: ["Transit", "Stops, departures and disruptions"],
   vehicles: ["Vehicles", "Live tram and bus positions"],
   radar: ["Radar", "Rain radar on the map"],
   conditions: ["Conditions", "Chips, weather, rain, grid and water"],
   sky: ["Sky", "Sun times and UV"],
+  skybay: ["Sky & bay", "Planes, satellite passes and ships"],
 };
 
 export class LayersSheet {

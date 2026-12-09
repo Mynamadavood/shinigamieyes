@@ -34,19 +34,21 @@ describe("LayersSheet", () => {
     expect(document.activeElement).toBe(rows[0]);
   });
 
-  it("lists six switches in order with exact copy", () => {
+  it("lists eight switches in order with exact copy", () => {
     const { rows } = setup();
     const d = document.querySelector(".sheet")!;
     expect(d.getAttribute("aria-label")).toBe("Layers");
     expect(d.getAttribute("role")).toBe("dialog");
     expect(document.querySelector(".sheet-title")!.textContent).toBe("LAYERS");
     expect(rows.map((r) => r.querySelector(".switch-text")!.textContent)).toEqual([
+      "HazardsFires, floods, storms and warnings",
       "CamerasCCTV and road safety cameras",
       "TransitStops, departures and disruptions",
       "VehiclesLive tram and bus positions",
       "RadarRain radar on the map",
       "ConditionsChips, weather, rain, grid and water",
       "SkySun times and UV",
+      "Sky & bayPlanes, satellite passes and ships",
     ]);
     for (const r of rows) {
       expect(r.getAttribute("role")).toBe("switch");
@@ -58,12 +60,18 @@ describe("LayersSheet", () => {
 
   it("flipping Conditions reports only that change", () => {
     const { rows, onChange } = setup();
-    rows[4]!.click();
-    expect(rows[4]!.getAttribute("aria-checked")).toBe("false");
-    expect(rows[4]!.querySelector(".switch-state")!.textContent).toBe("OFF");
+    rows[5]!.click();
+    expect(rows[5]!.getAttribute("aria-checked")).toBe("false");
+    expect(rows[5]!.querySelector(".switch-state")!.textContent).toBe("OFF");
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_TOGGLES, conditions: false });
-    rows[4]!.click();
+    rows[5]!.click();
     expect(onChange).toHaveBeenLastCalledWith(DEFAULT_TOGGLES);
+  });
+
+  it("flipping Sky & bay reports only that change", () => {
+    const { rows, onChange } = setup();
+    rows[7]!.click();
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_TOGGLES, skybay: false });
   });
 
   it("closes on Escape, backdrop and Close, returning focus", () => {
