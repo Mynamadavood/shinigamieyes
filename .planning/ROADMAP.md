@@ -267,7 +267,7 @@ Plans:
   3. When the hazard feed is down or empty, the app says so with the feed age, never "all clear"
   4. David sees planes overhead (callsign, altitude, type), ISS/satellite pass countdowns, and Port Phillip ships (name, type, last seen)
 
-**Plans:** 3/13 plans executed
+**Plans:** 5/13 plans executed
 
 Plans:
 **Wave 1**
@@ -281,8 +281,8 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 05-04-PLAN.md — Hazard rows, feed row and hazards note on the phone (wave 3)
-- [ ] 05-05-PLAN.md — Planes server: demand-gated adsb.lol, 450/day budget, adsb.fi fallback (wave 3)
+- [x] 05-04-PLAN.md — Hazard rows, feed row and hazards note on the phone (wave 3)
+- [x] 05-05-PLAN.md — Planes server: demand-gated adsb.lol, 450/day budget, adsb.fi fallback (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -350,6 +350,6 @@ Plans:
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
 | 4. Environment, Grid/Water and Ranking | 16/16 | Complete    | 2026-12-05 |
-| 5. Hazards, Sky and Bay | 3/13 | In Progress|  |
+| 5. Hazards, Sky and Bay | 5/13 | In Progress|  |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
