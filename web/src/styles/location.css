@@ -204,3 +204,17 @@
   height: 4px;
   background: var(--c-blue);
 }
+
+/* Phase 5 visible passes sheet */
+.pass-row {
+  min-height: 48px;
+  padding: var(--s-sm) var(--s-md);
+  border-bottom: var(--bw) solid var(--c-frame);
+  border-left: 4px solid var(--c-blue);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+.pass-l1 { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-sm); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-text); }
+.pass-countdown { font-size: var(--fs-countdown); font-weight: 700; color: var(--c-blue); font-variant-numeric: tabular-nums; }
+.pass-l2 { color: var(--c-text); }
+.pass-l3 { color: var(--c-dim); }

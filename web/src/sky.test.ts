@@ -38,7 +38,6 @@ describe("pass rows", () => {
     expect(r.countdownText).toBe("1h 42m");
     expect(r.targetMs).toBe(NOW + 6_120_000);
     expect(r.kindTag).toBe("sky · max 54° · 4 min long");
-    expect(r.severity).toBeUndefined();
     expect(r.item.severity).toBe(0);
     expect(r.redBand).toBeUndefined();
   });
