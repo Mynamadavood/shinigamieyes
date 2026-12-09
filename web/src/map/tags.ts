@@ -7,7 +7,7 @@ import type { Card } from "./card";
 import { cameraCardContent, fmtDistance, spokenDistance } from "./camera-card";
 import { modeName, modeWord, shortStopName, walkMinText, walkSecondsFor } from "../transit";
 import { stopCardContent, stopDisruptions, vehicleCardContent, type TransitCardContext } from "./transit-card";
-import { hazardCardContent } from "./sky-card";
+import { fmtAlt, hazardCardContent, planeCardContent, planeId, shipCardContent, shipTagWord, shipTypeWord } from "./sky-card";
 import { DIR_WORDS, HAZARD_NAMES, LEVEL_CHIPS, STATUS_WORDS } from "../hazards";
 import type { CardContent } from "./card";
 
@@ -29,6 +29,22 @@ export const JUMP_M = 500;
 /** a position older than this fades, and one older than REMOVE_AFTER_S is removed */
 export const FADE_AFTER_S = 120;
 export const REMOVE_AFTER_S = 180;
+
+/** Moving kinds: render cap, jump threshold, and fade/remove ages from the item's own timestamp. */
+interface MoveRule {
+  max: number;
+  jumpM: number;
+  fadeS: number;
+  removeS: number;
+  tsKey: string;
+}
+export const MAX_PLANES = 8;
+export const MAX_SHIPS = 8;
+const MOVE: Record<string, MoveRule> = {
+  transit_vehicles: { max: MAX_VEHICLES, jumpM: JUMP_M, fadeS: FADE_AFTER_S, removeS: REMOVE_AFTER_S, tsKey: "pos_ts" },
+  planes: { max: MAX_PLANES, jumpM: 20_000, fadeS: 90, removeS: 120, tsKey: "pos_ts" },
+  ships: { max: MAX_SHIPS, jumpM: 2000, fadeS: 600, removeS: 1800, tsKey: "seen_ts" },
+};
 
 /** CSS max-width of the label chip, used when the real width is not measurable */
 export const LABEL_MAX_W = 144;
@@ -59,7 +75,10 @@ export type TagIcon =
   | "stop-tram"
   | "stop-bus"
   | "veh-tram"
-  | "veh-bus";
+  | "veh-bus"
+  | "plane"
+  | "heli"
+  | "ship";
 
 export interface TagCand {
   id: string;
@@ -327,8 +346,51 @@ const HAZARD_DESC: KindDesc = {
   cardContent: (item, _dist, _walkS, _ctx, now, approx) => hazardCardContent(item, now, approx === true),
 };
 
+/** Feed names from the summary items (adsb.lol / adsb.fi, the AIS source), kept for the cards. */
+const skySource: { plane: string | null; ship: string | null } = { plane: null, ship: null };
+
+const isHeli = (item: Item) => item.detail?.["heli"] === true;
+const numOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function skyWhere(item: Item, dist: number): string {
+  const dir = item.detail?.["dir"];
+  const dirWord = typeof dir === "string" ? DIR_WORDS[dir] : undefined;
+  return `${spokenDistance(dist)}${dirWord ? ` ${dirWord}` : ""}`;
+}
+
+const PLANE_DESC: KindDesc = {
+  prio: PRIO.plane,
+  icon: (item) => (isHeli(item) ? "heli" : "plane"),
+  spoken: (item, dist) => {
+    const alt = numOf(item.detail?.["alt_m"]);
+    const altText = alt === null ? "" : `, ${Math.round(alt)} metres`;
+    return `${isHeli(item) ? "Helicopter" : "Aircraft"} ${planeId(item.detail ?? {})}${altText}, ${skyWhere(item, dist)}`;
+  },
+  cardContent: (item, _dist, _walkS, _ctx, now) => planeCardContent(item, now, skySource.plane),
+};
+
+function shipLabel(item: Item): string {
+  const n = item.detail?.["name"];
+  return (typeof n === "string" ? n.trim().slice(0, 20) : "") || shipTagWord(item.detail?.["type_code"]);
+}
+
+const SHIP_DESC: KindDesc = {
+  prio: PRIO.ship,
+  icon: () => "ship",
+  spoken: (item, dist) => {
+    const seen = numOf(item.detail?.["seen_ts"]);
+    const mins = seen === null ? null : Math.max(0, Math.floor((nowMs() / 1000 - seen) / 60));
+    const tail = mins === null ? "" : mins === 0 ? ", last seen just now" : `, last seen ${mins} ${mins === 1 ? "minute" : "minutes"} ago`;
+    const word = shipTypeWord(item.detail?.["type_code"]);
+    return `${shipLabel(item)}, ${word}, ${skyWhere(item, dist)}${tail}`;
+  },
+  cardContent: (item, _dist, _walkS, _ctx, now) => shipCardContent(item, now, skySource.ship),
+};
+
 function descFor(item: Item): KindDesc {
   if (item.layer === "hazards") return HAZARD_DESC;
+  if (item.layer === "planes") return PLANE_DESC;
+  if (item.layer === "ships") return SHIP_DESC;
   return item.layer === "transit_stops" ? STOP_DESC : item.layer === "transit_vehicles" ? VEHICLE_DESC : CAMERA_DESC;
 }
 
@@ -406,6 +468,11 @@ export class TagLayer {
   update(items: Item[]): void {
     const next: Located[] = [];
     for (const item of items) {
+      if (item.detail?.["summary"] === true) {
+        const src = item.detail[item.layer === "ships" ? "source_name" : "source"];
+        if (item.layer === "planes") skySource.plane = typeof src === "string" ? src : null;
+        else if (item.layer === "ships") skySource.ship = typeof src === "string" ? src : null;
+      }
       if (item.detail && (item.detail["summary"] === true || item.detail["none"] === true)) continue;
       const lngLat = pointOf(item);
       if (lngLat) next.push({ item, lngLat });
@@ -461,6 +528,18 @@ export class TagLayer {
     const chip = document.createElement("div");
     chip.className = "tag-label";
     let metaEl: HTMLElement | null = null;
+    const prio = descFor(item).prio;
+    if (prio === PRIO.plane || prio === PRIO.ship) {
+      el.classList.add(prio === PRIO.plane ? "plane" : "ship");
+      if (isHeli(item)) el.classList.add("heli");
+      if (prio === PRIO.plane) {
+        const idEl = document.createElement("span");
+        idEl.className = "tag-id";
+        const altEl = document.createElement("span");
+        altEl.className = "tag-alt";
+        chip.append(idEl, altEl);
+      }
+    }
     if (descFor(item).prio === PRIO.stop) {
       el.classList.add("stop");
       const nameEl = document.createElement("span");
@@ -469,8 +548,8 @@ export class TagLayer {
       metaEl = document.createElement("span");
       metaEl.className = "stop-meta";
       chip.append(nameEl, metaEl);
-    } else {
-      chip.textContent = descFor(item).prio === PRIO.hazard ? hazName(item) : item.name;
+    } else if (prio !== PRIO.plane && prio !== PRIO.ship) {
+      chip.textContent = prio === PRIO.hazard ? hazName(item) : item.name;
     }
     const tick = document.createElement("div");
     tick.className = "tag-tick";
@@ -498,15 +577,29 @@ export class TagLayer {
     const cands: TagCand[] = [];
     const walks = new Map<string, number>();
     const now = nowMs();
-    // vehicles: drop positions that are too old, keep the MAX_VEHICLES soonest arrivals
-    const liveVeh = this.located
-      .filter((l) => l.item.layer === "transit_vehicles" && !this.tooOld(l.item, now))
-      .sort((a, b) => vehEta(a.item) - vehEta(b.item))
-      .slice(0, MAX_VEHICLES);
-    const vehOk = new Set(liveVeh.map((l) => l.item.id));
+    // moving kinds: drop positions that are too old, keep each kind's cap (vehicles: soonest arrival;
+    // planes: helicopters, lowest, nearest; ships: nearest)
+    const away = (l: Located) => (o === "server" ? 0 : haversineM(o.lat, o.lon, l.lngLat[1], l.lngLat[0]));
+    const byId2 = (a: Located, b: Located) => (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0);
+    const order: Record<string, (a: Located, b: Located) => number> = {
+      transit_vehicles: (a, b) => vehEta(a.item) - vehEta(b.item),
+      planes: (a, b) =>
+        Number(isHeli(b.item)) - Number(isHeli(a.item)) ||
+        (numOf(a.item.detail?.["alt_m"]) ?? Infinity) - (numOf(b.item.detail?.["alt_m"]) ?? Infinity) ||
+        away(a) - away(b) || byId2(a, b),
+      ships: (a, b) => away(a) - away(b) || byId2(a, b),
+    };
+    const moverOk = new Set<string>();
+    for (const [layer, rule] of Object.entries(MOVE)) {
+      this.located
+        .filter((l) => l.item.layer === layer && !this.tooOld(l.item, now))
+        .sort(order[layer])
+        .slice(0, rule.max)
+        .forEach((l) => moverOk.add(l.item.id));
+    }
     for (const l of this.located) {
-      const isVeh = l.item.layer === "transit_vehicles";
-      if (isVeh && !vehOk.has(l.item.id)) continue;
+      const isVeh = l.item.layer in MOVE;
+      if (isVeh && !moverOk.has(l.item.id)) continue;
       byId.set(l.item.id, l);
       let dist: number;
       let walkS: number;
@@ -563,11 +656,11 @@ export class TagLayer {
       e.dist = c.dist;
       e.walkS = walkS;
       const desc = descFor(l.item);
-      if (desc.prio === PRIO.vehicle) {
+      if (l.item.layer in MOVE) {
         const moved = this.syncVehicle(e, l.lngLat, now);
         // a new ETA, LIVE/SCHED or heading stop at the same position still refreshes the open card (WR-W7)
         if (!moved && prevItem !== l.item && c.id === this.selectedId && this.deps.card.isOpen()) {
-          this.deps.card.replace(VEHICLE_DESC.cardContent(e.item, e.dist, 0, null, nowMs()));
+          this.deps.card.replace(desc.cardContent(e.item, e.dist, 0, null, nowMs()));
         }
       }
       if (!e.added) {
@@ -596,6 +689,7 @@ export class TagLayer {
         const meta = stopMeta(c.dist, walkS);
         if (e.metaEl.textContent !== meta) e.metaEl.textContent = meta;
       }
+      if (l.item.layer in MOVE) this.applySkyLook(e, now);
       this.applyBadge(e);
     }
     for (const [id, e] of this.entries) {
@@ -606,8 +700,34 @@ export class TagLayer {
   }
 
   private tooOld(item: Item, now: number): boolean {
-    const t = vehPosTs(item);
-    return t !== null && now / 1000 - t >= REMOVE_AFTER_S;
+    const rule = MOVE[item.layer];
+    const t = rule ? numOf(item.detail?.[rule.tsKey]) : null;
+    return rule !== undefined && t !== null && now / 1000 - t >= rule.removeS;
+  }
+
+  /** Plane and ship label text, plane rotation and the fading class. */
+  private applySkyLook(e: Entry, now: number): void {
+    const rule = MOVE[e.item.layer];
+    if (!rule || e.item.layer === "transit_vehicles") return;
+    const set = (el: Element | null, t: string) => {
+      if (el && el.textContent !== t) el.textContent = t;
+    };
+    const d = e.item.detail ?? {};
+    if (e.item.layer === "planes") {
+      const alt = numOf(d["alt_m"]);
+      set(e.el.querySelector(".tag-id"), planeId(d));
+      set(e.el.querySelector(".tag-alt"), alt === null ? "" : ` · ${fmtAlt(alt)}`);
+      const svg = e.el.querySelector<SVGElement>(".tag-icon svg");
+      const track = numOf(d["track"]);
+      if (svg) {
+        if (!isHeli(e.item) && track !== null) svg.style.setProperty("--rot", `${track}deg`);
+        else svg.style.removeProperty("--rot");
+      }
+    } else {
+      set(e.el.querySelector(".tag-label"), shipLabel(e.item));
+    }
+    const t = numOf(d[rule.tsKey]);
+    e.el.classList.toggle("fading", t !== null && now / 1000 - t > rule.fadeS);
   }
 
   private dropEntry(id: string, e: Entry): void {
@@ -656,7 +776,7 @@ export class TagLayer {
 
   private moveVehicle(e: Entry, from: [number, number], to: [number, number]): void {
     const id = e.item.id;
-    const far = haversineM(from[1], from[0], to[1], to[0]) > JUMP_M;
+    const far = haversineM(from[1], from[0], to[1], to[0]) > (MOVE[e.item.layer]?.jumpM ?? JUMP_M);
     if (far || this.deps.reducedMotion) {
       this.glides.delete(id);
       e.shown = to;
@@ -666,7 +786,7 @@ export class TagLayer {
       this.scheduleGlide();
     }
     if (id === this.selectedId && this.deps.card.isOpen()) {
-      this.deps.card.replace(VEHICLE_DESC.cardContent(e.item, e.dist, 0, null, nowMs()));
+      this.deps.card.replace(descFor(e.item).cardContent(e.item, e.dist, 0, null, nowMs()));
       this.deps.card.update();
     }
   }
@@ -696,7 +816,7 @@ export class TagLayer {
 
   /** The 1 s ageing ticker runs only while vehicle markers exist. */
   private syncAgeing(): void {
-    const any = [...this.entries.values()].some((e) => e.item.layer === "transit_vehicles");
+    const any = [...this.entries.values()].some((e) => e.item.layer in MOVE);
     if (any && !this.stopAgeing) {
       // placeholder first: startTicker ticks once synchronously, which re-enters syncAgeing
       this.stopAgeing = () => {};
@@ -711,12 +831,13 @@ export class TagLayer {
 
   private ageVehicles(now: number): void {
     for (const [id, e] of [...this.entries]) {
-      if (e.item.layer !== "transit_vehicles") continue;
+      if (!(e.item.layer in MOVE)) continue;
       if (this.tooOld(e.item, now)) {
         this.dropEntry(id, e);
         continue;
       }
-      this.applyVehicleLook(e, now);
+      if (e.item.layer === "transit_vehicles") this.applyVehicleLook(e, now);
+      else this.applySkyLook(e, now);
     }
     this.syncAgeing();
   }

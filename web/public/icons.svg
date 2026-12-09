@@ -78,4 +78,19 @@
   <symbol id="haz-storm" viewBox="0 0 24 24">
     <path d="M14 2L7 13h5l-3 9 9-12h-5z"/>
   </symbol>
+  <symbol id="plane" viewBox="0 0 24 24">
+    <path d="M12 3V21"/>
+    <path d="M3 13L12 9L21 13"/>
+    <path d="M8 21L12 19L16 21"/>
+  </symbol>
+  <symbol id="heli" viewBox="0 0 24 24">
+    <path d="M9 7h6v8H9z"/>
+    <path d="M5.6 4.6L18.4 17.4M18.4 4.6L5.6 17.4"/>
+    <path d="M12 15V22M9 22h6"/>
+  </symbol>
+  <symbol id="ship" viewBox="0 0 24 24">
+    <path d="M3 15h18l-3 5H6z"/>
+    <path d="M9 10h6v5H9z"/>
+    <path d="M12 4v6"/>
+  </symbol>
 </svg>

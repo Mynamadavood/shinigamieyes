@@ -409,3 +409,24 @@ svg.leader.near rect { fill: var(--c-red); }
   text-decoration: none;
 }
 .card-link:active { background: var(--c-surface); }
+
+/* planes and ships (SKY-01, D-04, D-06): blue only, never red */
+.map-tag.plane,
+.map-tag.ship { --tag-icon: var(--tag-sky); transition: opacity 400ms linear; }
+.map-tag.plane .tag-icon svg,
+.map-tag.ship .tag-icon svg { width: 16px; height: 16px; }
+.map-tag.plane .tag-icon svg { transform: rotate(var(--rot, 0deg)); }
+.map-tag.plane.heli .tag-icon svg { transform: none; }
+.map-tag.plane .tag-tick,
+.map-tag.ship .tag-tick { display: none; }
+.map-tag.plane .tag-label,
+.map-tag.ship .tag-label { max-width: 144px; font-variant-numeric: tabular-nums; }
+.map-tag.plane .tag-id { font-weight: 700; color: var(--c-text); }
+.map-tag.plane .tag-alt { font-weight: 400; color: var(--c-dim); }
+.map-tag.ship .tag-label { font-weight: 700; }
+.map-tag.plane.fading,
+.map-tag.ship.fading { opacity: var(--o-fade); }
+@media (prefers-reduced-motion: reduce) {
+  .map-tag.plane,
+  .map-tag.ship { transition: none; }
+}

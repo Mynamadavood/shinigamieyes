@@ -715,3 +715,191 @@ describe("TagLayer hazards", () => {
     expect(added[0].getAttribute("aria-label")).toBe("Grass fire, about 1 kilometre north-east, advice");
   });
 });
+
+describe("planes and ships", () => {
+  const NOW = 1_800_000_000_000;
+  const plane = (id: string, lon: number, o: Record<string, unknown> = {}): any => ({
+    id: `plane:${id}`, layer: "planes", group: "aircraft", name: "QFA401", verb: "", target_ts: null, kind: "aircraft",
+    severity: 0,
+    detail: {
+      callsign: "QFA401", reg: "VH-VXA", type: "B738", heli: false, alt_m: 3200, gs_kmh: 780, track: 270,
+      dist_m: 1000, dir: "N", pos_ts: NOW / 1000 - 10, emergency: false, ...o,
+    },
+    geom: { type: "Point", coordinates: [lon, -37.8] }, fetched_at: 0, stale_after_s: null, computed: false,
+  });
+  const ship = (id: string, lon: number, o: Record<string, unknown> = {}): any => ({
+    id: `ship:${id}`, layer: "ships", group: "vessel", name: "Ship", verb: "", target_ts: null, kind: "vessel",
+    severity: 0,
+    detail: { name: "TASMAN STAR", type_code: 70, sog_kn: 12, cog: 45, seen_ts: NOW / 1000 - 30, dist_m: 1000, dir: "S", ...o },
+    geom: { type: "Point", coordinates: [lon, -37.8] }, fetched_at: 0, stale_after_s: null, computed: false,
+  });
+  const summary = (layer: string, id: string, detail: Record<string, unknown>): any => ({
+    ...plane("x", 0), id, layer, geom: null, detail: { summary: true, ...detail },
+  });
+  let rafQ: Array<() => void> = [];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    rafQ = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: () => void) => rafQ.push(fn));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const setup = (reducedMotion = false) => {
+    const els: HTMLElement[] = [];
+    const sets: Array<[number, number]> = [];
+    const removed: number[] = [];
+    const card: any = { isOpen: vi.fn(() => false), update: vi.fn(), close: vi.fn(), open: vi.fn(), replace: vi.fn() };
+    const layer = new TagLayer({
+      map: { project: (l) => ({ x: l[0] * 4000, y: 0 }), getZoom: () => 15, on: vi.fn() },
+      card,
+      createMarker: (el) => {
+        els.push(el);
+        const m: any = { setLngLat: (l: [number, number]) => (sets.push(l), m), addTo: () => m, remove: () => (removed.push(1), m) };
+        return m;
+      },
+      viewportWidth: () => 390,
+      reducedMotion,
+    });
+    layer.setOrigin({ lat: -37.8, lon: 0 });
+    return { layer, els, sets, removed, card };
+  };
+  const frame = () => {
+    const q = rafQ;
+    rafQ = [];
+    for (const f of q) f();
+  };
+
+  it("builds a plane tag with label, rotation and aria-label", () => {
+    const { layer, els } = setup();
+    layer.update([plane("a", 0.01)]);
+    const el = els[0];
+    expect(el.className).toContain("plane");
+    expect(el.querySelector(".tag-label")?.textContent).toBe("QFA401 · 3,200 m");
+    expect(el.querySelector("use")?.getAttribute("href")).toBe("/icons.svg#plane");
+    expect(el.querySelector<SVGElement>(".tag-icon svg")?.style.getPropertyValue("--rot")).toBe("270deg");
+    expect(el.getAttribute("style")).toBeNull();
+    expect(el.getAttribute("aria-label")).toMatch(/^Aircraft QFA401, 3200 metres, /);
+    layer.destroy();
+  });
+  it("uses the heli glyph, never rotated", () => {
+    const { layer, els } = setup();
+    layer.update([plane("h", 0.01, { heli: true, callsign: "POL31" })]);
+    expect(els[0].className).toContain("heli");
+    expect(els[0].querySelector("use")?.getAttribute("href")).toBe("/icons.svg#heli");
+    expect(els[0].querySelector<SVGElement>(".tag-icon svg")?.style.getPropertyValue("--rot")).toBe("");
+    expect(els[0].getAttribute("aria-label")).toMatch(/^Helicopter POL31/);
+    layer.destroy();
+  });
+  it("renders 8 of 12 planes: helicopters, then lowest, then nearest", () => {
+    const { layer, els } = setup();
+    const ps = Array.from({ length: 12 }, (_, i) => plane(`p${i}`, 0.01 + i * 0.001, { callsign: `P${i}`, alt_m: 1000 + i * 100 }));
+    ps[11] = plane("p11", 0.05, { callsign: "HELI", heli: true, alt_m: 9000 });
+    layer.update(ps);
+    const labels = els.map((e) => e.querySelector(".tag-id")?.textContent);
+    expect(labels).toHaveLength(8);
+    expect(labels).toContain("HELI");
+    expect(labels).toContain("P6");
+    expect(labels).not.toContain("P7");
+    layer.destroy();
+  });
+  it("glides a 15 km move, jumps 25 km, and always jumps under reduced motion", () => {
+    const a = setup();
+    a.layer.update([plane("a", 0.01)]);
+    a.sets.length = 0;
+    a.layer.update([plane("a", 0.01 + 0.17)]);
+    expect(a.sets).toHaveLength(0);
+    vi.advanceTimersByTime(1100);
+    frame();
+    expect(a.sets.length).toBeGreaterThan(0);
+    a.layer.destroy();
+    const b = setup();
+    b.layer.update([plane("a", 0.01)]);
+    b.sets.length = 0;
+    b.layer.update([plane("a", 0.01 + 0.29)]);
+    expect(b.sets).toEqual([[0.3, -37.8]]);
+    b.layer.destroy();
+    const c = setup(true);
+    c.layer.update([plane("a", 0.01)]);
+    c.sets.length = 0;
+    c.layer.update([plane("a", 0.18)]);
+    expect(c.sets).toHaveLength(1);
+    c.layer.destroy();
+  });
+  it("fades a plane past 90 s and removes it past 120 s", () => {
+    const { layer, els, removed } = setup();
+    layer.update([plane("a", 0.01, { pos_ts: NOW / 1000 - 80 })]);
+    expect(els[0].classList.contains("fading")).toBe(false);
+    vi.advanceTimersByTime(11_000);
+    expect(els[0].classList.contains("fading")).toBe(true);
+    expect(removed).toHaveLength(0);
+    vi.advanceTimersByTime(30_000);
+    expect(removed).toHaveLength(1);
+    layer.destroy();
+  });
+  it("builds ship tags from the name or type word, never the id", () => {
+    const { layer, els } = setup();
+    layer.update([ship("abc123", 0.01), ship("def456", 0.02, { name: null })]);
+    const labels = els.map((e) => e.querySelector(".tag-label")?.textContent);
+    expect(labels).toEqual(["TASMAN STAR", "Cargo ship"]);
+    expect(els[0].className).toContain("ship");
+    expect(els[0].querySelector("use")?.getAttribute("href")).toBe("/icons.svg#ship");
+    expect(els.map((e) => e.outerHTML).join()).not.toMatch(/abc123|def456/);
+    layer.destroy();
+  });
+  it("renders the 8 nearest of 10 ships", () => {
+    const { layer, els } = setup();
+    layer.update(Array.from({ length: 10 }, (_, i) => ship(`s${i}`, 0.01 + i * 0.05, { name: `S${i}` })));
+    const labels = els.map((e) => e.querySelector(".tag-label")?.textContent);
+    expect(labels).toHaveLength(8);
+    expect(labels).not.toContain("S9");
+    layer.destroy();
+  });
+  it("jumps a ship move over 2 km, fades past 10 min and removes past 30 min", () => {
+    const { layer, els, sets, removed } = setup();
+    layer.update([ship("a", 0.01, { seen_ts: NOW / 1000 - 590 })]);
+    sets.length = 0;
+    layer.update([ship("a", 0.01 + 0.03, { seen_ts: NOW / 1000 - 590 })]);
+    expect(sets).toHaveLength(1);
+    vi.advanceTimersByTime(11_000);
+    expect(els[0].classList.contains("fading")).toBe(true);
+    vi.advanceTimersByTime(1_100_000);
+    expect(removed).toHaveLength(0);
+    vi.advanceTimersByTime(200_000);
+    expect(removed).toHaveLength(1);
+    layer.destroy();
+  });
+  it("never makes a tag from a summary item and reads the card source from it", () => {
+    const { layer, els, card } = setup();
+    layer.update([summary("planes", "sky:planes", { source: "adsb.fi" }), plane("a", 0.01)]);
+    expect(els).toHaveLength(1);
+    expect(els[0].getAttribute("role")).toBe("button");
+    els[0].click();
+    expect(card.open.mock.calls[0][1].caveats).toEqual(["Source: adsb.fi"]);
+    layer.update([summary("ships", "bay:ships", { source_name: "AIS via aisstream.io" }), ship("s", 0.02)]);
+    els.find((e) => e.className.includes("ship"))?.click();
+    expect(card.open.mock.calls[1][1].caveats).toEqual(["Source: AIS via aisstream.io"]);
+    layer.destroy();
+  });
+  it("renders markup-like names as text", () => {
+    const { layer, els } = setup();
+    layer.update([ship("m", 0.01, { name: "<img onerror=x>" })]);
+    expect(els[0].querySelector("img")).toBeNull();
+    expect(els[0].querySelector(".tag-label")?.textContent).toBe("<img onerror=x>");
+    layer.destroy();
+  });
+  it("labels planes and ships after stops and vehicles but before cameras within the cap", () => {
+    const r = assignTags(
+      rankTags([
+        cand(0, { prio: PRIO.camera, dist: 10 }),
+        cand(1, { prio: PRIO.plane, dist: 900 }),
+        cand(2, { prio: PRIO.ship, dist: 800 }),
+      ]),
+      15,
+    );
+    expect(r.rendered.map((c) => c.id)).toEqual(["c1", "c2", "c0"]);
+  });
+});
