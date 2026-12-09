@@ -7,9 +7,12 @@ v1 = City mode: a private, Tailscale-only iPhone PWA that profiles Melbourne aro
 ## Phases
 
 - [x] **Phase 1: Foundation and Flat HUD Slice** - Installable Tailscale-only PWA showing a cached-first, ticking list of sun and UV items at your location (completed 2026-11-06)
-- [x] **Phase 2: 3D Map, Hero and Surveillance** - Dark tilted 3D map with floating tags, info cards, hero activation, and CCTV/road-camera layer (completed 2026-11-11)
-- [x] **Phase 3: Transit** - Nearest PTV stops, live departures, approaching vehicles and disruptions (completed 2026-11-17)
-- [x] **Phase 4: Environment, Grid/Water and Ranking** - Weather/rain, air, fire danger, pollen, grid and water, plus the ranked "next" strip, chips and layer toggles (completed 2026-12-02)
+- [x] **Phase 2: 3D Map, Hero and Surveillance** - Dark tilted 3D map with floating tags, info cards, hero activation, and CCTV/road-camera layer
+ (completed 2026-11-11)
+- [x] **Phase 3: Transit** - Nearest PTV stops, live departures, approaching vehicles and disruptions
+ (completed 2026-11-17)
+- [x] **Phase 4: Environment, Grid/Water and Ranking** - Weather/rain, air, fire danger, pollen, grid and water, plus the ranked "next" strip, chips and layer toggles
+ (completed 2026-12-02)
 - [ ] **Phase 5: Hazards, Sky and Bay** - Emergency incidents with pre-empting banner, planes, ISS/satellite passes and ships
 - [ ] **Phase 6: Context and Coverage** - Heritage/Wikipedia, towers, City of Melbourne CBD data, listen-in link-outs, out-of-coverage handling
 - [ ] **Phase 7: Prewarm, Polish and Hardening** - Shortcut prewarm, glitch effects, Sources screen, soak-tested and backed up
@@ -264,7 +267,46 @@ Plans:
   3. When the hazard feed is down or empty, the app says so with the feed age, never "all clear"
   4. David sees planes overhead (callsign, altitude, type), ISS/satellite pass countdowns, and Port Phillip ships (name, type, last seen)
 
-**Plans**: TBD
+**Plans:** 13 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 05-01-PLAN.md — Provider gates: live_only + point_dependent, gated stream branches, geo helpers, client live-only strip (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 05-02-PLAN.md — Hazards server: shared VicEmergency fetch, hazards provider, feed state, health (wave 2)
+- [ ] 05-03-PLAN.md — Toggles: Hazards and Sky & bay switches, red hazards always kept (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 05-04-PLAN.md — Hazard rows, feed row and hazards note on the phone (wave 3)
+- [ ] 05-05-PLAN.md — Planes server: demand-gated adsb.lol, 450/day budget, adsb.fi fallback (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 05-06-PLAN.md — Hazard map tags, polygons, card and focusItem (wave 4)
+- [ ] 05-07-PLAN.md — Satellites: sgp4 pin, visible-pass maths, persisted CelesTrak elements (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 05-08-PLAN.md — Hazard banner with dismissal and tap-to-map (wave 5)
+- [ ] 05-09-PLAN.md — Ships: source-agnostic AIS store, optional aisstream adapter, no_key/offline states (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 05-10-PLAN.md — Plane and ship tags, cards and fitLayer (wave 6)
+- [ ] 05-11-PLAN.md — verify.sh hazards/sky/ships checks and privacy tests (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 05-12-PLAN.md — Pass rows, VISIBLE PASSES sheet, aircraft and ships rows (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 05-13-PLAN.md — Push checkpoint, deploy, verify and device UAT (wave 8)
+
 **UI hint**: yes
 
 ### Phase 6: Context and Coverage
