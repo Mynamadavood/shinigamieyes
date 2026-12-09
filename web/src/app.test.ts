@@ -763,7 +763,7 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     expect(root.textContent).toContain("name-grid:price");
     const set = vi.mocked(idbSet);
     set.mockClear();
-    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: true, conditions: false, sky: true });
+    app.setToggles({ hazards: true, skybay: true, cameras: true, transit: true, vehicles: true, radar: true, conditions: false, sky: true });
     await vi.advanceTimersByTimeAsync(50);
     expect(set).toHaveBeenCalledWith("toggles:v1", expect.objectContaining({ conditions: false }));
     expect(lastLayers(setProfile)).toEqual(["sun", "radar"]);
@@ -772,7 +772,7 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     FakeES.all.at(-1)!.emit("layer", mk("grid", [mkItem("grid", "grid:price", "price", { name: "price-two", detail: { info_only: true, display: "70c" } })]));
     await vi.advanceTimersByTimeAsync(50);
     expect(root.textContent).not.toContain("price-two");
-    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: true, conditions: true, sky: true });
+    app.setToggles({ hazards: true, skybay: true, cameras: true, transit: true, vehicles: true, radar: true, conditions: true, sky: true });
     await vi.advanceTimersByTimeAsync(50);
     expect(root.textContent).toContain("price-two");
   });
@@ -797,16 +797,16 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     const btn = root.querySelector("[aria-label^='Layers']") as HTMLElement;
     btn.click();
     const sw = () => [...document.querySelectorAll(".switch-row")].map((e) => e.getAttribute("aria-checked"));
-    expect(sw()).toEqual(["true", "true", "true", "true", "true", "true"]);
-    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: true, conditions: false, sky: true });
+    expect(sw()).toEqual(Array(8).fill("true"));
+    app.setToggles({ hazards: true, skybay: true, cameras: true, transit: true, vehicles: true, radar: true, conditions: false, sky: true });
     expect(btn.getAttribute("aria-label")).toBe("Layers, some hidden");
-    expect(sw()[4]).toBe("false");
+    expect(sw()[5]).toBe("false");
   });
 
   it("slow IndexedDB: a switch flipped before the late read wins", async () => {
     slowToggles({ conditions: false });
     const { app, setProfile } = await run(condProfile(), null);
-    app.setToggles({ cameras: true, transit: true, vehicles: true, radar: false, conditions: true, sky: true });
+    app.setToggles({ hazards: true, skybay: true, cameras: true, transit: true, vehicles: true, radar: false, conditions: true, sky: true });
     await vi.advanceTimersByTimeAsync(600);
     expect(lastLayers(setProfile)).toEqual(["sun", "grid", "vic_conditions"]);
   });

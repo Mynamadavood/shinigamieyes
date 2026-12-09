@@ -4,10 +4,10 @@ import type { RowVM } from "./model";
 import { isRed } from "./rank";
 import type { Profile } from "./types";
 
-export type Family = "cameras" | "transit" | "vehicles" | "radar" | "conditions" | "sky";
+export type Family = "hazards" | "cameras" | "transit" | "vehicles" | "radar" | "conditions" | "sky" | "skybay";
 export type Toggles = Record<Family, boolean>;
 
-export const FAMILIES: Family[] = ["cameras", "transit", "vehicles", "radar", "conditions", "sky"];
+export const FAMILIES: Family[] = ["hazards", "cameras", "transit", "vehicles", "radar", "conditions", "sky", "skybay"];
 const KEY = "toggles:v1";
 
 export const FAMILY_OF_LAYER: Record<string, Family> = {
@@ -17,10 +17,12 @@ export const FAMILY_OF_LAYER: Record<string, Family> = {
   radar: "radar",
   weather: "conditions", air: "conditions", vic_conditions: "conditions", grid: "conditions", water: "conditions",
   sun: "sky", uv_now: "sky", uv_window: "sky",
+  hazards: "hazards",
+  planes: "skybay", satellites: "skybay", ships: "skybay",
 };
 
 export const DEFAULT_TOGGLES: Toggles = {
-  cameras: true, transit: true, vehicles: true, radar: true, conditions: true, sky: true,
+  hazards: true, cameras: true, transit: true, vehicles: true, radar: true, conditions: true, sky: true, skybay: true,
 };
 
 /** Unknown layers return null and are always shown. */
@@ -57,11 +59,17 @@ export async function saveToggles(t: Toggles): Promise<void> {
   }
 }
 
-/** Filter only: removes layers of switched-off families, never adds one. Apply after stripExactLayers. */
+/** Filter only: removes layers of switched-off families, never adds one. Red (severity 3) hazard items always show (D-08). Apply after stripExactLayers. */
 export function applyToggles(p: Profile | null, t: Toggles): Profile | null {
   if (!p) return p;
   const layers: Profile["layers"] = {};
-  for (const [id, l] of Object.entries(p.layers)) if (!isOff(id, t)) layers[id] = l;
+  for (const [id, l] of Object.entries(p.layers)) {
+    if (!isOff(id, t)) layers[id] = l;
+    else if (id === "hazards") {
+      const items = l.items.filter((i) => i.severity === 3);
+      if (items.length) layers[id] = { ...l, items } as typeof l;
+    }
+  }
   return { ...p, layers };
 }
 

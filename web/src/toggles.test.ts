@@ -71,6 +71,33 @@ describe("applyToggles", () => {
   });
 });
 
+describe("hazards and skybay", () => {
+  const hz = (sevs: number[]): Profile => {
+    const p = prof(["hazards", "planes", "satellites", "ships", "sun", "uv_now"]);
+    (p.layers.hazards as unknown as { items: unknown[] }).items = sevs.map((severity, n) => ({ id: "h" + n, severity }));
+    return p;
+  };
+  it("defaults, families and Phase 4 stored object", async () => {
+    expect(DEFAULT_TOGGLES.hazards && DEFAULT_TOGGLES.skybay).toBe(true);
+    expect(["hazards", "planes", "satellites", "ships", "sun"].map(familyOf)).toEqual(["hazards", "skybay", "skybay", "skybay", "sky"]);
+    store.set("toggles:v1", { cameras: false, transit: true, vehicles: true, radar: true, conditions: true, sky: true });
+    expect(await loadToggles()).toEqual({ ...DEFAULT_TOGGLES, cameras: false });
+  });
+  it("hazards off keeps only severity 3 items, drops the layer when none", () => {
+    const out = applyToggles(hz([0, 1, 3]), off("hazards"))!;
+    expect((out.layers.hazards!.items as unknown as { severity: number }[]).map((i) => i.severity)).toEqual([3]);
+    expect(applyToggles(hz([0, 1]), off("hazards"))!.layers.hazards).toBeUndefined();
+    expect(applyToggles(hz([0, 1]), DEFAULT_TOGGLES)!.layers.hazards!.items).toHaveLength(2);
+  });
+  it("skybay off removes planes, satellites, ships only", () => {
+    expect(Object.keys(applyToggles(hz([3]), off("skybay"))!.layers)).toEqual(["hazards", "sun", "uv_now"]);
+  });
+  it("rowVisible keeps red hazards", () => {
+    expect(rowVisible(row("a", "hazards", { sev: 3 }), off("hazards"))).toBe(true);
+    expect(rowVisible(row("b", "hazards", { sev: 1 }), off("hazards"))).toBe(false);
+  });
+});
+
 describe("rowVisible", () => {
   it("red always shows, others follow the family", () => {
     expect(rowVisible(row("fire", "vic_conditions", { sev: 3 }), off("conditions"))).toBe(true);
