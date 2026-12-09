@@ -29,6 +29,13 @@ Not in this phase: radio scanning or audio (later), push notifications to the ph
 - **D-07:** **Saved places (not Home): hazards yes; planes, satellites and ships no** (those are "above me now", live location only). Home follows the existing rules (no location-revealing layers; cell-centre values only).
 - **D-08:** Toggles: a **Hazards** family switch (red warnings and the banner still always show) and one new **"Sky & bay"** switch for planes, satellites and ships.
 
+### Decided after research (2026-12-09)
+- **D-09:** aisstream.io announces shutdown on 2026-12-31 and no free live Australian AIS feed exists. **Build the ship layer ready but mark SKY-03 partial:** a source-agnostic ship store and parser, map tags, fixtures, and an honest `ship feed offline` / `no key` state. A later source (e.g. a self-hosted RTL-SDR AIS receiver) plugs in without UI work. aisstream may be wired as one optional source while it lives; it is never the only path.
+- **D-10:** David approved the `sgp4` package (MIT, no dependencies) for satellite passes. CelesTrak elements are fetched at most every 6 h and persisted, so restarts never re-download (CelesTrak returns 403 on repeats). `websockets` (already installed) becomes an explicit dependency.
+- **D-11:** No Watch and Act / Emergency Warning was live during research: build against synthetic fixtures; an unknown warning level shows as a visible, non-red row (never hidden). David saves a real sample when one appears.
+- **D-12:** Planes: adsb.lol now limits 500 requests/day. Poll every 60 s **only while a phone is viewing**, cap at 450/day, query the **cell centre** (never raw GPS), automatic fallback to adsb.fi. Never show owner/operator or year fields.
+- **D-13:** Saved places get hazards but not planes/satellites/ships: add a `live_only` provider gate (separate from `exact_location_only`, which would wrongly allow planes at camera-enabled saved places). Toggle families are `hazards` and a new `skybay` (the existing `sky` family stays Sun/UV).
+
 ### Carried forward (still binding)
 - Everything shown has a name and a countdown; zero-padded countdowns, expiry pulse, stale dimming (Phase 1).
 - Blood red is scarce: hazards at warning level and the banner only; planes, satellites and ships are blue.
