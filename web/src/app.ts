@@ -23,6 +23,8 @@ import { OffgridBanner } from "./ui/offgrid-banner";
 import { ConditionsSheet } from "./ui/conditions-sheet";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
+import { HazardsNote } from "./ui/hazards-note";
+import { hazardsNote } from "./hazards";
 import { chipsFor } from "./chips";
 import { LayersSheet } from "./ui/layers-sheet";
 import { DEFAULT_TOGGLES, FAMILIES, applyToggles, loadToggles, rowVisible, saveToggles, visibleChips } from "./toggles";
@@ -187,6 +189,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     onDisruptionsTap: () => openDisruptions(),
     onWeatherTap: () => condSheet.open(profile, readouts.weatherEl ?? undefined),
   });
+  const hazNote = new HazardsNote(slots.mapHost);
   const chipsRow = new ChipsRow(slots.chipSlot, { onTap: () => condSheet.open(profile, chipsRow.el) });
   const conn = createConnectivity();
   const banner = new OffgridBanner(slots.bannerSlot, conn, wall);
@@ -348,6 +351,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     }
     if (rows.some((r) => r.id === "water:storage" && r.countdownText.endsWith("%"))) parts.push("Water storage: Melbourne Water");
     if (L["transit_stops"] || rows.some((r) => r.transit === true)) parts.push(PTV_LICENCE);
+    if (rows.some((r) => r.item.layer === "hazards")) parts.push("Incidents and warnings: VicEmergency");
     return parts.join(" · ");
   }
 
@@ -360,6 +364,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     list.setState(deriveListState(ranked.length, profile !== null, conn.state()));
     list.update(ranked, now);
     readouts.update(rows, shown(), now, toggles.cameras);
+    hazNote.update(profile && toggles.hazards ? hazardsNote(profile, now) : null); // 05-08 adds the banner exception
     chipsRow.update(visibleChips(chipsFor(profile, now), toggles));
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);

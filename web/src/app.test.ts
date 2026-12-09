@@ -824,4 +824,38 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
     }
     vi.mocked(loadCachedProfile).mockImplementation(() => new Promise(() => {}));
   });
+
+  describe("hazards note and credit (05-04)", () => {
+    const hazProfile = (status: "fresh" | "stale", state: string): Profile => {
+      const p = condProfile();
+      const asOf = nowS() - 720;
+      p.layers["hazards"] = {
+        id: "hazards", status, rev: 1, as_of: asOf, attribution: "",
+        items: [mkItem("hazards", "haz:feed", "feed", { computed: false, fetched_at: asOf, detail: { feed: true, info_only: true, state, count_near: 0, as_of: asOf } })],
+      } as unknown as Layer;
+      return p;
+    };
+    const note = () => root.querySelector<HTMLElement>(".hazards-note")!;
+    const credit = "Incidents and warnings: VicEmergency";
+
+    it("stale feed shows the note and the credit; fresh hides the note", async () => {
+      await run(hazProfile("stale", "stale"), null);
+      expect(note().hidden).toBe(false);
+      expect(note().textContent).toMatch(/^Hazards feed · \d+m old$/);
+      expect(root.querySelector(".footer-attrib")!.textContent).toContain(credit);
+    });
+
+    it("fresh feed hides the note; the switch off hides it too and drops the credit", async () => {
+      await run(hazProfile("fresh", "ok"), null);
+      expect(note().hidden).toBe(true);
+      await run(hazProfile("stale", "stale"), { hazards: false });
+      expect(note().hidden).toBe(true);
+      expect(root.querySelector(".footer-attrib")!.textContent).not.toContain(credit);
+    });
+
+    it("no credit without a hazards layer", async () => {
+      await run(condProfile(), null);
+      expect(root.querySelector(".footer-attrib")!.textContent).not.toContain(credit);
+    });
+  });
 });

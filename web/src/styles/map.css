@@ -123,6 +123,24 @@
   z-index: 3;
 }
 .radar-stamp[hidden] { display: none; }
+/* hazards note: same anatomy as the stamp, stacked above it when the stamp shows */
+.hazards-note {
+  position: fixed;
+  left: calc(var(--s-md) + env(safe-area-inset-left));
+  bottom: calc(var(--drawer-h, var(--drawer-peek)) + env(safe-area-inset-bottom) + var(--s-md));
+  height: 24px;
+  padding: 0 var(--s-sm);
+  background: var(--c-panel);
+  border: 1px solid var(--c-frame);
+  color: var(--c-dim);
+  font-size: 12px;
+  line-height: 22px;
+  pointer-events: none;
+  z-index: 3;
+}
+.hazards-note[hidden] { display: none; }
+body:has(.radar-stamp:not([hidden])) .hazards-note { bottom: calc(var(--drawer-h, var(--drawer-peek)) + env(safe-area-inset-bottom) + var(--s-md) + 32px); }
 /* --drawer-h lives on .drawer only, so the stamp is anchored to the peek line: hide it while the
    drawer is dragged or open, and while the expanded attribution could cover it (WR-10-W) */
 body:has(.drawer.open, .drawer.dragging, .maplibregl-ctrl-attrib.maplibregl-compact-show) .radar-stamp { display: none; }
+body:has(.drawer.open, .drawer.dragging, .maplibregl-ctrl-attrib.maplibregl-compact-show) .hazards-note { display: none; }
