@@ -217,3 +217,16 @@ describe("weatherReadout (04-02)", () => {
     expect(btn.hidden).toBe(true);
   });
 });
+
+describe("cornerRows sky and bay", () => {
+  const NOW = 1_000_000;
+  const mk = (id: string, layer: string, startMin: number) =>
+    row(id, NOW + startMin * 60_000, { item: { layer, target_ts: (NOW + startMin * 60_000) / 1000, severity: 0 } as unknown as RowVM["item"] });
+  it("a pass within 10 min or in progress is eligible; later passes, planes and ships are not", () => {
+    const out = cornerRows(
+      [mk("p5", "satellites", 5), mk("pnow", "satellites", -1), mk("p30", "satellites", 30), mk("air", "planes", 1), mk("bay", "ships", 1)],
+      NOW,
+    );
+    expect(out.map((r) => r.id)).toEqual(["pnow", "p5"]);
+  });
+});

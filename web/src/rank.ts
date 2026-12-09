@@ -1,4 +1,5 @@
 import type { RowVM } from "./model";
+import { passActionMs } from "./sky";
 
 export const STRIP_SLOTS = 3;
 const MAX_STRIP_TRANSIT = 2;
@@ -19,6 +20,7 @@ function actionMs(r: RowVM, nowMs: number): number {
     if ((d.kind === "rain_start" || d.kind === "rain_end") && r.targetMs !== null) return r.targetMs - nowMs;
   }
   if (r.item.layer === "uv_window" && r.targetMs !== null) return r.targetMs - nowMs;
+  if (r.item.layer === "satellites") return passActionMs(r, nowMs);
   if (r.item.layer === "hazards" && (d.level === "advice" || d.level === "unknown") && hazDist(r) <= 10_000) return 0;
   return Infinity;
 }

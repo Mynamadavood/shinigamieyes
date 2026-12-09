@@ -106,3 +106,26 @@ describe("rankStrip hazards", () => {
     expect(ids(out)).toEqual(["v1", "v2", "v3", "haz:feed"]);
   });
 });
+
+describe("rankStrip sky and bay", () => {
+  const pass = (id: string, mins: number) =>
+    row(id, NOW + mins * MIN, { it: { layer: "satellites", target_ts: (NOW + mins * MIN) / 1000, detail: { sat: "iss" } } });
+  it("a pass in 20 min is action-soon, a pass in 3 h is timed info", () => {
+    const rows = [row("golden", NOW + 10 * MIN), pass("sky:pass:iss", 20), pass("sky:pass:hubble", 180)];
+    expect(ids(rankStrip(rows, NOW))).toEqual(["sky:pass:iss", "golden", "sky:pass:hubble"]);
+  });
+  it("a pass in progress has action time 0 and beats rain", () => {
+    const rows = [rain(5), pass("sky:pass:iss", 3)];
+    const inProg = row("sky:pass:tiangong", NOW + 2 * MIN, { it: { layer: "satellites", target_ts: (NOW - MIN) / 1000, detail: { sat: "tiangong" } } });
+    expect(ids(rankStrip([...rows, inProg], NOW))[0]).toBe("sky:pass:tiangong");
+  });
+  it("tail rows order hazards feed, satellite status, ships", () => {
+    const rows = [
+      row("bay:ships", null, { tail: 3, none: true }),
+      row("sky:passes", null, { tail: 2, none: true }),
+      row("haz:feed", null, { tail: 1, none: true }),
+      row("a", NOW + MIN),
+    ];
+    expect(ids(rankStrip(rows, NOW))).toEqual(["a", "haz:feed", "sky:passes", "bay:ships"]);
+  });
+});

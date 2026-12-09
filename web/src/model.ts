@@ -1,6 +1,7 @@
 import { fmtApprox, fmtCountdown } from "./format";
 import { ageTag, isStale } from "./freshness";
 import { hazardRows } from "./hazards";
+import { skyRows } from "./sky";
 import type { Item, Layer, Profile } from "./types";
 
 export type RowVM = {
@@ -34,6 +35,8 @@ export type RowVM = {
   link?: string;
   /** Tail-tier order for status rows (hazards feed); they rank after every other row. */
   tail?: number;
+  /** Tappable sky and bay rows (pass sheet, frame planes or ships); the app routes by id. */
+  tap?: boolean;
 };
 
 /** Only off-origin URL in the client; opened by a user tap, never taken from the payload (T-04-07-01). */
@@ -134,6 +137,7 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
   const holders: RowVM[] = [];
   for (const layer of Object.values(profile.layers)) {
     if (layer.id.startsWith("transit_") || layer.id === "hazards") continue; // transitRows() / hazardRows() own these
+    if (layer.id === "planes" || layer.id === "satellites" || layer.id === "ships") continue; // skyRows() owns these
     if (layer.id === "grid" || layer.id === "water") {
       const ph = placeholder(layer, nowMs);
       if (ph) holders.push(ph);
@@ -212,7 +216,7 @@ export function selectVisible(profile: Profile | null, nowMs: number): RowVM[] {
   if (first) first.isFirst = true;
   const tRows = transitRows(profile, nowMs);
   if (tRows.some((r) => r.leaveNowRed)) for (const r of rows) r.redCountdown = false;
-  return [...rows, ...hazardRows(profile, nowMs), ...tRows];
+  return [...rows, ...hazardRows(profile, nowMs), ...skyRows(profile, nowMs), ...tRows];
 }
 
 export type TransitStatus = "loading" | "PTV key not set" | "unavailable" | "no services listed";

@@ -4,12 +4,16 @@ import type { Profile } from "../types";
 import { disruptionItems } from "./disruption-sheet";
 
 const MAX_CORNER = 2;
+const PASS_CORNER_MS = 600_000;
 const ARIA_REFRESH_MS = 60_000;
 
 /** Max 2 rows, timed rows first (soonest), then value-only rows. */
-export function cornerRows(rows: RowVM[]): RowVM[] {
+export function cornerRows(rows: RowVM[], nowMs: number = Date.now()): RowVM[] {
   rows = rows.filter(
-    (r) => r.transit !== true && r.item.detail?.info_only !== true && r.item.severity !== 3, // transit, grid/water and red rows never take a corner
+    (r) =>
+      r.transit !== true && r.item.detail?.info_only !== true && r.item.severity !== 3 && // transit, grid/water and red rows never take a corner
+      r.item.layer !== "planes" && r.item.layer !== "ships" && // aircraft and ships summaries stay in the drawer
+      (r.item.layer !== "satellites" || (r.item.target_ts !== null && r.item.target_ts * 1000 - nowMs <= PASS_CORNER_MS)), // only near or passing passes
   );
   const timed = rows.filter((r) => r.targetMs !== null).sort((a, b) => (a.targetMs as number) - (b.targetMs as number));
   const valued = rows.filter((r) => r.targetMs === null);
@@ -131,7 +135,7 @@ export class Readouts {
     this.updateWeather(profile, now);
     this.updateCameras(profile, camerasOn);
     this.updateDisruptions(profile);
-    const want = cornerRows(rows);
+    const want = cornerRows(rows, now);
     const ids = new Set(want.map((r) => r.id));
     for (const [id, e] of this.els) {
       if (!ids.has(id)) {
