@@ -35,8 +35,9 @@ const EXPIRE_REDUCED_MS = 300;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LINK_LABEL = "Water storage unavailable here. Open Melbourne Water in Safari";
 
-/** Departure and end rows, plus hazard rows (not the feed row) which focus the map (05-08). */
+/** Departure and end rows, hazard rows (not the feed row) which focus the map (05-08), and sky/bay rows flagged `tap` (05-12). */
 function rowTappable(vm: RowVM): boolean {
+  if (vm.tap === true) return true;
   if (vm.transit === true) return !vm.none && (vm.stopId != null || vm.endRow === true);
   return vm.item.layer === "hazards" && !vm.none && vm.link === undefined;
 }

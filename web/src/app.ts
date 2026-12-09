@@ -21,6 +21,7 @@ import { NextList } from "./ui/next-list";
 import type { ListState } from "./ui/next-list";
 import { OffgridBanner } from "./ui/offgrid-banner";
 import { ConditionsSheet } from "./ui/conditions-sheet";
+import { PassSheet } from "./ui/pass-sheet";
 import { DisruptionSheet, PTV_LICENCE } from "./ui/disruption-sheet";
 import { Readouts } from "./ui/readouts";
 import { HazardsNote } from "./ui/hazards-note";
@@ -175,7 +176,17 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     disSheet.open(profile?.layers["transit_disruptions"], readouts.disruptionsEl ?? undefined);
   };
   const condSheet = new ConditionsSheet(document.body, { reducedMotion });
+  const passSheet = new PassSheet(document.body, { reducedMotion });
   const onRowTap = (row: RowVM): void => {
+    if (row.id.startsWith("sky:pass:")) {
+      passSheet.open(profile, document.activeElement as HTMLElement | null ?? undefined);
+      return;
+    }
+    if (row.id === "sky:planes" || row.id === "bay:ships") {
+      drawer.collapse();
+      mapHandle?.fitLayer(row.id === "sky:planes" ? "planes" : "ships");
+      return;
+    }
     if (row.endRow) {
       drawer.collapse();
       openDisruptions();
@@ -259,6 +270,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
       if (locationIdentity(paramKey(p)) !== locationIdentity(paramKey(params))) {
         disSheet.close();
         condSheet.close();
+        passSheet.close();
       }
       params = p;
       void refetch();
@@ -372,6 +384,16 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     if (rows.some((r) => r.id === "water:storage" && r.countdownText.endsWith("%"))) parts.push("Water storage: Melbourne Water");
     if (L["transit_stops"] || rows.some((r) => r.transit === true)) parts.push(PTV_LICENCE);
     if (rows.some((r) => r.item.layer === "hazards")) parts.push("Incidents and warnings: VicEmergency");
+    const hasTags = (id: string): boolean => !!L[id]?.items.some((i) => i.geom);
+    if (rows.some((r) => r.item.layer === "planes") || hasTags("planes")) {
+      const src = L["planes"]?.items.find((i) => i.id === "sky:planes")?.detail?.source;
+      parts.push(src === "adsb.fi" ? "Aircraft: adsb.fi" : "Aircraft: adsb.lol (ODbL)");
+    }
+    if (rows.some((r) => r.item.layer === "satellites" && r.id.startsWith("sky:pass:"))) parts.push("Satellite elements: CelesTrak");
+    if (hasTags("ships")) {
+      const name = L["ships"]?.items.find((i) => i.id === "bay:ships")?.detail?.source_name;
+      if (typeof name === "string" && name) parts.push(`Ships: ${name.slice(0, 60)}`);
+    }
     return parts.join(" · ");
   }
 
@@ -400,6 +422,7 @@ export async function boot(root: HTMLElement, deps: BootDeps = {}): Promise<AppH
     // an open disruption sheet follows new frames like the corner readout (WR-W10)
     if (disSheet.isOpen()) disSheet.update(profile?.layers["transit_disruptions"]);
     if (condSheet.isOpen()) condSheet.update(profile);
+    if (passSheet.isOpen()) passSheet.update(profile);
   }
 
   function render(): void {

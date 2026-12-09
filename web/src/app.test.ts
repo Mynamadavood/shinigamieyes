@@ -946,4 +946,91 @@ describe("layer toggles (04-13, D-15/D-16)", () => {
       expect(hb().textContent).toContain("Bushfire · ~4 km NE");
     });
   });
+
+  describe("sky and bay rows, taps and credits (05-12)", () => {
+    const pt = { type: "Point", coordinates: [144.9, -37.8] };
+    const pass = (start: number) => ({ start_ts: nowS() + start, end_ts: nowS() + start + 240, dir: "NW", end_dir: "SE", max_el: 54, duration_s: 240 });
+    const skyProfile = (o: { src?: string; planeN?: number; shipN?: number; tags?: boolean } = {}): Profile => {
+      const p = condProfile();
+      const pa = pass(1200);
+      p.layers["satellites"] = mk("satellites", [mkItem("satellites", "sky:pass:iss", "pass_iss", { name: "ISS visible", target_ts: pa.start_ts, detail: { sat: "iss", ...pa, passes: [pa] } })]);
+      const n = o.planeN ?? 2;
+      p.layers["planes"] = mk("planes", [
+        mkItem("planes", "sky:planes", "planes_summary", { detail: { summary: true, state: "ok", count: n, source: o.src ?? "adsb.lol", nearest_id: "QFA401", nearest_alt_m: 3200 } }),
+        ...(o.tags === false ? [] : [mkItem("planes", "ac:1", "ac", { geom: pt, detail: { callsign: "QFA401" } })]),
+      ]);
+      const sn = o.shipN ?? 1;
+      p.layers["ships"] = mk("ships", [
+        mkItem("ships", "bay:ships", "ships_summary", { detail: { summary: true, state: "ok", count: sn, source_name: "AIS via aisstream.io", nearest_name: "SPIRIT", nearest_dist_m: 3800 } }),
+        ...(o.tags === false ? [] : [mkItem("ships", "sh:1", "sh", { geom: pt, detail: { name: "SPIRIT" } })]),
+      ]);
+      return p;
+    };
+    const fit = vi.fn((_id: string) => true);
+    async function runSky(p: Profile, t: Record<string, boolean> | null = null) {
+      if (t) vi.mocked(idbGet).mockImplementation(saved(t) as never);
+      vi.mocked(loadCachedProfile).mockResolvedValue(null);
+      vi.mocked(loadLastSync).mockResolvedValue(null);
+      const mapLoader = vi.fn(async () => ({
+        createMap: async () => ({ setView: vi.fn(), setProfile: vi.fn(), resize: vi.fn(), destroy: vi.fn(), focusStop: vi.fn(() => false), focusItem, fitLayer: fit }),
+      }));
+      const fetchImpl = vi.fn(async (u: string) => (isProfile(u) ? json(p) : json([]))) as unknown as typeof fetch;
+      void boot(root, { fetchImpl, EventSourceImpl: ES, geolocation, mapLoader, hero: false });
+      await settle();
+    }
+    const attr = () => root.querySelector(".footer-attrib")!.textContent as string;
+    const rowOf = (txt: string) => [...root.querySelectorAll<HTMLElement>(".next-list .row")].find((r) => r.textContent?.includes(txt))!;
+    beforeEach(() => fit.mockClear());
+
+    it("tapping a pass row opens the pass sheet and the sheet ticks", async () => {
+      await runSky(skyProfile());
+      rowOf("ISS visible").click();
+      expect(document.querySelector("[aria-label=\"Visible passes\"] .sheet-title")?.textContent).toBe("VISIBLE PASSES");
+      const cd = document.querySelector(".pass-countdown") as HTMLElement;
+      const before = cd.textContent;
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(cd.textContent).not.toBe(before);
+      (document.querySelector(".dis-close") as HTMLElement).click();
+    });
+
+    it("aircraft and ships rows collapse the drawer and frame their layer", async () => {
+      await runSky(skyProfile());
+      rowOf("Aircraft overhead").click();
+      expect(fit).toHaveBeenLastCalledWith("planes");
+      rowOf("Ships in the bay").click();
+      expect(fit).toHaveBeenLastCalledWith("ships");
+    });
+
+    it("rows in other states do nothing", async () => {
+      await runSky(skyProfile({ planeN: 0, shipN: 0 }));
+      rowOf("Aircraft overhead").click();
+      rowOf("Ships in the bay").click();
+      expect(fit).not.toHaveBeenCalled();
+    });
+
+    it("credits follow the rows and tags; adsb.fi drops ODbL", async () => {
+      await runSky(skyProfile());
+      expect(attr()).toContain("Aircraft: adsb.lol (ODbL)");
+      expect(attr()).toContain("Satellite elements: CelesTrak");
+      expect(attr()).toContain("Ships: AIS via aisstream.io");
+      await runSky(skyProfile({ src: "adsb.fi" }));
+      expect(attr()).toContain("Aircraft: adsb.fi");
+      expect(attr()).not.toContain("adsb.fi (ODbL)");
+    });
+
+    it("Sky & bay off removes rows and credits", async () => {
+      await runSky(skyProfile(), { hazards: true, skybay: false, cameras: true, transit: true, vehicles: true, radar: true, conditions: true, sky: true });
+      expect(attr()).not.toMatch(/Aircraft|CelesTrak|Ships:/);
+      expect(rowOf("Aircraft overhead")).toBeUndefined();
+    });
+
+    it("at a saved place no sky or bay row or credit appears", async () => {
+      vi.mocked(idbGet).mockImplementation(((k: string) =>
+        Promise.resolve(k === "toggles:v1" ? undefined : { mode: "pin", gps: "off", pin: { id: "home", label: "Home", cameras: false } })) as never);
+      await runSky(skyProfile());
+      expect(rowOf("Aircraft overhead")).toBeUndefined();
+      expect(rowOf("ISS visible")).toBeUndefined();
+      expect(attr()).not.toMatch(/Aircraft|CelesTrak|Ships:/);
+    });
+  });
 });
