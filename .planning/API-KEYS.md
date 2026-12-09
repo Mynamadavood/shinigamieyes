@@ -10,7 +10,7 @@ Drafted 2026-11-05 from the project research. Portal pages change. Where a step 
 | 2 | PTV Timetable API v3 | Phase 3 (disruptions, departures) | Days to weeks (manual email) | ☑ live on CT 110 |
 | 3 | EPA Victoria | Phase 4 (air quality; keyless model fallback live) | Usually instant (verify) | ☐ apply now |
 | 4 | OpenElectricity | Phase 4 (grid mix; keyless fallback live) | Waitlisted | ☐ apply now |
-| 5 | aisstream.io | Phase 5 (ships) | Instant | ☐ |
+| 5 | aisstream.io | Phase 5 (ships; shuts down 2026-12-31) | Instant | ☐ |
 | 6 | VicEmergency official feed | Nothing (public feeds work) | Unknown | ☐ |
 | — | Tailscale setup | Phase 1 | 10 min | ☑ |
 
@@ -80,9 +80,9 @@ If it's still waitlisted by Phase 4, the fallback is AEMO's public NEM summary d
 
 1. Go to **https://aisstream.io** and **sign in with GitHub**.
 2. Open the **API Keys** page and create a key.
-3. Add to `.env`: `AISSTREAM_KEY=...`
+3. Add to `.env`: `AISSTREAM_API_KEY=...`
 
-Rules: the key is **server-side only**. You get up to 3 connections, you must send the subscription message within 3 s of connecting, and a bounding box is required. Coverage near Port Phillip may be patchy.
+Rules: the key is **server-side only**. You get up to 3 connections, you must send the subscription message within 3 s of connecting, and a bounding box is required. Coverage near Port Phillip may be patchy. **aisstream.io announced it shuts down on 2026-12-31**, so this key may never be worth getting. Until a ship source exists the app shows `no AIS key` / `ship feed offline` in the bay (SKY-03 partial, D-09); a later receiver plugs into the same store.
 
 ## 6. VicEmergency official data feed (optional, no rush)
 
@@ -120,7 +120,7 @@ PTV_DEVID=
 PTV_KEY=
 EPA_API_KEY=
 OPENELECTRICITY_API_KEY=
-AISSTREAM_KEY=
+AISSTREAM_API_KEY=
 ```
 
 `.env` is in `.gitignore`, so it is never committed.

@@ -23,6 +23,7 @@ from shinigami.providers.hazards import HazardsProvider
 from shinigami.providers.planes import PlanesProvider
 from shinigami.providers.radar import RadarProvider
 from shinigami.providers.satellites import SatellitesProvider
+from shinigami.providers.ships import AisStore, ShipsProvider, run_aisstream
 from shinigami.providers.sun import SunProvider
 from shinigami.providers.transit import (
     TransitDeparturesProvider,
@@ -44,6 +45,7 @@ from shinigami.transit.store import TransitStore
 log = logging.getLogger("shinigami")
 # httpx logs full request URLs at INFO, which would leak geocode queries (privacy).
 logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("websockets").setLevel(logging.WARNING)
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -72,6 +74,8 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     hazards = HazardsProvider(vic_feed)
     planes = PlanesProvider()
     satellites = SatellitesProvider()
+    ais_store = AisStore()
+    ships = ShipsProvider(ais_store, has_source=settings.aisstream_api_key is not None)
     water = WaterProvider()  # probe 04-12: usable; WaterProvider(enabled=False) is link-out only
     providers = [
         SunProvider(),
@@ -82,6 +86,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
         hazards,
         planes,
         satellites,
+        ships,
         air,
         grid,
         radar,
@@ -122,9 +127,18 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
             app.state.runtime = runtime
             await runtime.start()
         reload_task = asyncio.create_task(_reload_stores()) if start_runtime else None
+        ais_task = None
+        if start_runtime and settings.aisstream_api_key is not None:
+            ais_task = asyncio.create_task(
+                run_aisstream(ais_store, settings.aisstream_api_key, ships)
+            )
         try:
             yield
         finally:
+            if ais_task is not None:
+                ais_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await ais_task
             if reload_task is not None:
                 reload_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -149,6 +163,7 @@ def create_app(settings: Settings | None = None, start_runtime: bool = True) -> 
     app.state.hazards = hazards
     app.state.planes = planes
     app.state.satellites = satellites
+    app.state.ships = ships
     app.state.tiles = TileStore(settings.tiles_path)
     app.state.places = {p.id: p for p in load_places(settings.places_path)}
 

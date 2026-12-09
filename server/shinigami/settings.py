@@ -38,6 +38,14 @@ class Settings(BaseSettings):
             "OPENELECTRICITY_API_KEY", "SHINIGAMI_OPENELECTRICITY_API_KEY"
         ),
     )
+    # aisstream.io key: optional; ships stay `no_key` without it. AISSTREAM_KEY is the legacy name
+    # older docs used.
+    aisstream_api_key: SecretStr | None = Field(
+        None,
+        validation_alias=AliasChoices(
+            "AISSTREAM_API_KEY", "SHINIGAMI_AISSTREAM_API_KEY", "AISSTREAM_KEY"
+        ),
+    )
     contact_email: str = ""
     default_lat: float = -37.8136
     default_lon: float = 144.9631

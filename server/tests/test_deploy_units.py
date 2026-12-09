@@ -94,5 +94,5 @@ def test_env_example_key_names_are_read_by_settings():
         r"^# ([A-Z_]+)=$", (DEPLOY.parent / ".env.example").read_text("utf-8"), re.MULTILINE
     )
     for name in names:
-        if "EPA" in name or "OPENELECTRICITY" in name:
+        if "EPA" in name or "OPENELECTRICITY" in name or "AISSTREAM" in name:
             assert name in aliases, name

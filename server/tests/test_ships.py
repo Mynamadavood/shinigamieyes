@@ -136,3 +136,135 @@ def test_meta():
         600,
     )
     assert m.exact_location_only and m.live_only
+
+
+# ---- adapter, settings, health (task 2) ----
+import asyncio
+import logging
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from shinigami.main import create_app
+
+KEY = "test-ais-key-not-real"
+
+
+class FakeWS:
+    def __init__(self, frames):
+        self.frames, self.sent = frames, []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def send(self, s):
+        self.sent.append(s)
+
+    def __aiter__(self):
+        return self._gen()
+
+    async def _gen(self):
+        for f in self.frames:
+            yield f
+        await asyncio.Event().wait()  # stay connected until cancelled
+
+
+async def test_run_aisstream_subscribes_and_feeds(monkeypatch):
+    ws = FakeWS(
+        [json.dumps(m).encode() for m in _fx("aisstream_position.json")[:1]]
+        + [json.dumps(m) for m in _fx("aisstream_static.json")[:1]]
+        + [b"\xff not json"]
+    )
+    monkeypatch.setattr(ships.websockets, "connect", lambda *a, **k: ws)
+    st = AisStore()
+    p = ShipsProvider(st, has_source=True)
+    task = asyncio.create_task(ships.run_aisstream(st, SecretStr(KEY), p))
+    for _ in range(50):
+        await asyncio.sleep(0.01)
+        if st.snapshot().get(200000001, {}).get("name"):
+            break
+    assert p.state == "ok"
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len(ws.sent) == 1
+    sub = json.loads(ws.sent[0])
+    assert sub["APIKey"] == KEY
+    assert sub["BoundingBoxes"] == [[[-38.45, 144.2], [-37.75, 145.2]]]
+    assert sub["FilterMessageTypes"] == [
+        "PositionReport",
+        "StandardClassBPositionReport",
+        "ShipStaticData",
+    ]
+    assert st.snapshot()[200000001]["name"] == "SPIRIT OF TEST"
+
+
+async def test_run_aisstream_backoff_and_offline(monkeypatch, caplog):
+    def boom(*a, **k):
+        raise OSError(f"wss://stream.aisstream.io {KEY}")
+
+    sleeps = []
+
+    async def fake_sleep(s):
+        sleeps.append(s)
+        if len(sleeps) >= 8:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(ships.websockets, "connect", boom)
+    monkeypatch.setattr(ships, "_sleep", fake_sleep)
+    st = AisStore()
+    p = ShipsProvider(st, has_source=True)
+    with caplog.at_level(logging.DEBUG), pytest.raises(asyncio.CancelledError):
+        await ships.run_aisstream(st, SecretStr(KEY), p)
+    base = [30, 60, 120, 240, 480, 900, 900, 900]
+    assert all(b * 0.8 <= s <= b * 1.2 for b, s in zip(base, sleeps, strict=True))
+    assert p.state == "source_offline"
+    assert "ships: OSError" in caplog.text
+    assert KEY not in caplog.text and "aisstream.io" not in caplog.text
+
+
+def test_settings_alias_and_repr(settings, monkeypatch):
+    monkeypatch.setenv("AISSTREAM_KEY", KEY)
+    s = type(settings)(
+        **{
+            k: getattr(settings, k)
+            for k in type(settings).model_fields
+            if k.endswith(("_dir", "_path"))
+        },
+        ptv_devid=None,
+        ptv_key=None,
+    )
+    assert s.aisstream_api_key.get_secret_value() == KEY
+    assert KEY not in repr(s)
+
+
+async def test_health_ships_no_key_and_keyed(settings, monkeypatch):
+    app = create_app(settings, start_runtime=False)
+    assert not hasattr(app.state, "ais_task")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        body = (await c.get("/api/health")).json()
+    assert body["ships"] == {"state": "no_key", "age_s": None}
+
+    monkeypatch.setenv("AISSTREAM_API_KEY", KEY)
+    keyed = type(settings)(
+        **{
+            k: getattr(settings, k)
+            for k in type(settings).model_fields
+            if k.endswith(("_dir", "_path"))
+        },
+        ptv_devid=None,
+        ptv_key=None,
+    )
+    app = create_app(keyed, start_runtime=False)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get("/api/health")
+    assert r.json()["ships"]["state"] == "connecting"
+    assert KEY not in r.text
+
+
+def test_env_example_has_new_name():
+    txt = (Path(__file__).parents[2] / ".env.example").read_text("utf-8")
+    assert "# AISSTREAM_API_KEY=" in txt and "AISSTREAM_KEY=" not in txt
