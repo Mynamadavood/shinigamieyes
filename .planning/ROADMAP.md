@@ -267,12 +267,12 @@ Plans:
   3. When the hazard feed is down or empty, the app says so with the feed age, never "all clear"
   4. David sees planes overhead (callsign, altitude, type), ISS/satellite pass countdowns, and Port Phillip ships (name, type, last seen)
 
-**Plans:** 13 plans
+**Plans:** 1/13 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 05-01-PLAN.md — Provider gates: live_only + point_dependent, gated stream branches, geo helpers, client live-only strip (wave 1)
+- [x] 05-01-PLAN.md — Provider gates: live_only + point_dependent, gated stream branches, geo helpers, client live-only strip (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -350,6 +350,6 @@ Plans:
 | 2. 3D Map, Hero and Surveillance | 18/18 | Complete    | 2026-11-11 |
 | 3. Transit | 20/20 | Complete    | 2026-11-17 |
 | 4. Environment, Grid/Water and Ranking | 16/16 | Complete    | 2026-12-05 |
-| 5. Hazards, Sky and Bay | 0/0 | Not started | - |
+| 5. Hazards, Sky and Bay | 1/13 | In Progress|  |
 | 6. Context and Coverage | 0/0 | Not started | - |
 | 7. Prewarm, Polish and Hardening | 0/0 | Not started | - |
