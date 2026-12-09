@@ -9,8 +9,8 @@ const view = (over: Partial<BannerView> = {}): BannerView => ({
 });
 
 let slot: HTMLElement;
-let tap: ReturnType<typeof vi.fn>;
-let dis: ReturnType<typeof vi.fn>;
+let tap: ReturnType<typeof vi.fn<(id: string) => void>>;
+let dis: ReturnType<typeof vi.fn<(id: string, rank: number) => void>>;
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.innerHTML = '<div class="banner-slot"><div class="offgrid-banner" hidden></div></div>';
