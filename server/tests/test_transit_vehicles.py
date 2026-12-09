@@ -505,7 +505,11 @@ async def _stream_frames(app, place):
     first = await gen.__anext__()
     assert first.event == "hello"
     frames = []
-    expected = sum(1 for p in app.state.providers if exact_ok or not p.meta.exact_location_only)
+    expected = sum(
+        1
+        for p in app.state.providers
+        if not p.meta.live_only and (exact_ok or not p.meta.exact_location_only)
+    )
     for _ in range(expected):
         frames.append(json.loads((await gen.__anext__()).data)["id"])
     for pid in FOUR:

@@ -193,7 +193,11 @@ async def test_stream_home_has_no_transit_frame(settings, transit_store_file):
         first = await gen.__anext__()
         assert first.event == "hello"
         ids = []
-        n = sum(1 for p in app.state.providers if expect or not p.meta.exact_location_only)
+        n = sum(
+            1
+            for p in app.state.providers
+            if not p.meta.live_only and (expect or not p.meta.exact_location_only)
+        )
         for _ in range(n):
             ev = await gen.__anext__()
             ids.append(json.loads(ev.data)["id"])
