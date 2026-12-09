@@ -1,0 +1,16 @@
+{
+  "now": 1800000000000,
+  "total": 10,
+  "ac": [
+    {"hex": "7c6b2a", "flight": "QFA401  ", "r": "VH-ABC", "t": "B738", "category": "A3", "alt_baro": 10500, "lat": -37.80, "lon": 144.90, "gs": 300.0, "track": 90.0, "seen_pos": 1.0, "squawk": "1234", "emergency": "none", "ownOp": "TEST OWNER PTY LTD", "year": "2011", "dbFlags": 0},
+    {"hex": "7c6b2b", "flight": "VOZ812  ", "r": "VH-XYZ", "t": "A320", "category": "A3", "alt_baro": 3000, "lat": -37.85, "lon": 144.99, "gs": 150.0, "track": 180.0, "seen_pos": 0.5, "squawk": "2000", "emergency": "none", "ownOp": "TEST OWNER PTY LTD", "year": "2015", "dbFlags": 0},
+    {"hex": "7c1001", "flight": "HELI1   ", "r": "VH-HLI", "t": "EC35", "category": "A7", "alt_baro": 1200, "lat": -37.82, "lon": 144.96, "gs": 90.0, "track": 45.0, "seen_pos": 2.0, "squawk": "1200", "emergency": "none", "ownOp": "TEST OWNER PTY LTD", "dbFlags": 0},
+    {"hex": "7c1002", "flight": "GND1    ", "r": "VH-GND", "t": "C172", "alt_baro": "ground", "lat": -37.81, "lon": 144.97, "gs": 0.0, "seen_pos": 1.0, "emergency": "none"},
+    {"hex": "7c1003", "flight": "NOPOS   ", "t": "C172", "alt_baro": 2000, "emergency": "none"},
+    {"hex": "7c1004", "flight": "EMRG    ", "r": "VH-EMG", "t": "PA28", "alt_baro": 4500, "lat": -37.78, "lon": 144.95, "gs": 100.0, "track": 270.0, "seen_pos": 3.0, "squawk": "7700", "emergency": "general", "year": "1999"},
+    {"hex": "7c1005", "flight": "FAR     ", "r": "VH-FAR", "t": "B744", "category": "A5", "alt_baro": 35000, "lat": -38.20, "lon": 145.00, "gs": 480.0, "track": 0.0, "seen_pos": 1.0, "emergency": "none", "ownOp": "TEST OWNER PTY LTD"},
+    {"hex": "7c1006", "flight": "BAD CALLSIGN TOO LONG", "r": "vh<script>", "t": "DH8D", "alt_baro": 6000, "lat": -37.83, "lon": 144.94, "gs": 200.0, "track": 10.0, "seen_pos": 1.0, "emergency": "none", "dbFlags": 1},
+    {"hex": "7c1007", "alt_baro": 8000, "lat": -37.76, "lon": 145.02, "gs": 250.0, "track": 200.0, "seen_pos": 1.0, "emergency": "none"},
+    {"hex": "7c1008", "flight": "OLD1    ", "t": "A21N", "alt_baro": 9000, "lat": -37.79, "lon": 144.93, "gs": 250.0, "track": 200.0, "seen_pos": 200.0, "emergency": "none"}
+  ]
+}
