@@ -1,0 +1,27 @@
+[
+  {
+    "MessageType": "PositionReport",
+    "MetaData": {"MMSI": 200000001, "ShipName": "TEST VESSEL ONE  ", "latitude": -38.0, "longitude": 144.8, "time_utc": "2026-12-01 01:00:00.000000000 +0000 UTC"},
+    "Message": {"PositionReport": {"UserID": 200000001, "Sog": 12.4, "Cog": 87.0, "TrueHeading": 85, "Latitude": -38.0, "Longitude": 144.8, "NavigationalStatus": 0}}
+  },
+  {
+    "MessageType": "PositionReport",
+    "MetaData": {"MMSI": 200000002, "ShipName": "", "Latitude": -37.95, "Longitude": 144.9, "time_utc": "2026-12-01 01:00:01.000000000 +0000 UTC"},
+    "Message": {"PositionReport": {"UserID": 200000002, "Sog": 0.0, "Cog": 360.0, "TrueHeading": 511, "Latitude": -37.95, "Longitude": 144.9, "NavigationalStatus": 5}}
+  },
+  {
+    "MessageType": "StandardClassBPositionReport",
+    "MetaData": {"MMSI": 200000003, "ShipName": "SAIL TEST", "latitude": -38.1, "longitude": 144.7},
+    "Message": {"StandardClassBPositionReport": {"UserID": 200000003, "Sog": 102.3, "Cog": 200.0, "TrueHeading": 200, "Latitude": -38.1, "Longitude": 144.7}}
+  },
+  {
+    "MessageType": "PositionReport",
+    "MetaData": {"MMSI": 200000004, "latitude": 91.0, "longitude": 181.0},
+    "Message": {"PositionReport": {"UserID": 200000004, "Sog": 1.0, "Cog": 1.0, "Latitude": 91.0, "Longitude": 181.0}}
+  },
+  {
+    "MessageType": "BaseStationReport",
+    "MetaData": {"MMSI": 200000005, "latitude": -38.0, "longitude": 144.8},
+    "Message": {"BaseStationReport": {"UserID": 200000005, "Latitude": -38.0, "Longitude": 144.8}}
+  }
+]

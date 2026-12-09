@@ -1,0 +1,12 @@
+[
+  {
+    "MessageType": "ShipStaticData",
+    "MetaData": {"MMSI": 200000001, "ShipName": "SPIRIT OF TEST@@   ", "latitude": -38.0, "longitude": 144.8},
+    "Message": {"ShipStaticData": {"UserID": 200000001, "Name": "SPIRIT OF TEST@@   ", "Type": 60, "CallSign": "TEST1", "ImoNumber": 9999991, "Destination": "NOWHERE PORT"}}
+  },
+  {
+    "MessageType": "ShipStaticData",
+    "MetaData": {"MMSI": 200000002},
+    "Message": {"ShipStaticData": {"UserID": 200000002, "Name": "   ", "Type": 70, "CallSign": "TEST2", "ImoNumber": 9999992, "Destination": "SOMEWHERE"}}
+  }
+]
