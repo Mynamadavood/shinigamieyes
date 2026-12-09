@@ -104,9 +104,9 @@ class Runtime:
         bus = self.ctx.bus
         if bus is None:
             return
-        if provider.meta.exact_location_only:
-            # an exact-location layer depends on each phone's own point: tell the streams to
-            # compute it per subscriber (behind the Home gate) instead of broadcasting (0, 0)
+        if provider.meta.exact_location_only or provider.meta.point_dependent:
+            # an exact-location or point-dependent layer depends on each phone's own point: tell
+            # the streams to compute it per subscriber (behind the gates) instead of broadcasting (0, 0)
             bus.publish({"type": "touch", "provider": provider.meta.id})
             return
         layer = provider.query(self.ctx, lat, lon, self.ctx.clock())

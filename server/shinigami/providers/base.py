@@ -24,6 +24,10 @@ class ProviderMeta:
     interval_s: int | None = None
     # True: computed from the exact point; never run for server-held place pins
     exact_location_only: bool = False
+    # True: never delivered for any saved place or Home, only live GPS and search (D-13)
+    live_only: bool = False
+    # True: polled, but query() needs each subscriber's own point (published as a touch)
+    point_dependent: bool = False
     # Longest poll backoff after failures; None means the runtime default (review WR-S3)
     backoff_cap_s: int | None = None
 

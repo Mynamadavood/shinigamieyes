@@ -14,7 +14,7 @@ from fastapi import APIRouter, Query, Request
 from sse_starlette import EventSourceResponse, ServerSentEvent
 
 from shinigami.api.profile import camera_ok, resolve_location
-from shinigami.assemble import assemble_profile, exact_allowed
+from shinigami.assemble import assemble_profile, exact_allowed, query_point
 from shinigami.geo import snap_cell
 from shinigami.schema import Layer
 
@@ -53,12 +53,14 @@ async def event_stream(
                 continue
             if ev.get("type") == "touch":
                 p = next((x for x in providers if x.meta.id == ev.get("provider")), None)
-                if p is None or not p.meta.exact_location_only:
+                if p is None or not (p.meta.exact_location_only or p.meta.point_dependent):
                     continue
-                if not exact_allowed(p, location.source == "pin", exact_ok):
+                pin = location.source == "pin"
+                if not exact_allowed(p, pin, exact_ok):
                     continue
                 try:
-                    layer = p.query(ctx, lat, lon, ctx.clock())
+                    qlat, qlon = query_point(p, pin, lat, lon)
+                    layer = p.query(ctx, qlat, qlon, ctx.clock())
                 except Exception as exc:  # noqa: BLE001 - never break the stream
                     log.warning("touch failed provider=%s err=%s", p.meta.id, type(exc).__name__)
                     layer = Layer(
@@ -74,6 +76,9 @@ async def event_stream(
             if ev.get("type") != "layer":
                 continue
             if ev.get("cell") not in ("global", cell_id):
+                continue
+            bp = next((x for x in providers if x.meta.id == ev.get("provider")), None)
+            if bp is not None and not exact_allowed(bp, location.source == "pin", exact_ok):
                 continue
             yield ServerSentEvent(event="layer", data=json.dumps(ev["layer"]))
     finally:

@@ -11,7 +11,19 @@ log = logging.getLogger("shinigami.assemble")
 
 def exact_allowed(provider: Provider, pin: bool, exact_ok: bool) -> bool:
     """Shared fail-closed gate: exact-location layers never reach a pin unless allowed."""
+    if provider.meta.live_only and pin:
+        return False  # D-13: planes/satellites/ships never reach a saved place, even camera-enabled
     return not (provider.meta.exact_location_only and pin and not exact_ok)
+
+
+def query_point(p: Provider, pin: bool, lat: float, lon: float) -> tuple[float, float]:
+    # Review WR-S2: a pin's true point goes only to exact providers that were allowed
+    # by exact_allowed; every other provider sees the 0.1 degree cell centre, so a future
+    # provider that echoes geometry, a distance or a bearing cannot reveal the place.
+    if not pin or p.meta.exact_location_only:
+        return lat, lon
+    cell = snap_cell(lat, lon)
+    return cell.lat, cell.lon
 
 
 def assemble_profile(
@@ -32,10 +44,7 @@ def assemble_profile(
         # default False so any caller that forgets fails closed.
         if not exact_allowed(p, pin, exact_ok):
             continue
-        # Review WR-S2: a pin's true point goes only to exact providers that were allowed
-        # above; every other provider sees the 0.1 degree cell centre, so a future provider
-        # that echoes geometry, a distance or a bearing cannot reveal the place.
-        qlat, qlon = (lat, lon) if (not pin or p.meta.exact_location_only) else (cell.lat, cell.lon)
+        qlat, qlon = query_point(p, pin, lat, lon)  # WR-S2
         failed = False
         try:
             layer = p.query(ctx, qlat, qlon, now)
