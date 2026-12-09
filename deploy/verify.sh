@@ -178,11 +178,11 @@ hud10_checks() {
   if { [ "$code" = "404" ] || [ "$code" = "422" ]; } && { [ "$rcode" = "404" ] || [ "$rcode" = "422" ]; }; then pass radar_route_404
   else fail radar_route_404 "unknown frame HTTP $code, traversal HTTP $rcode"; fi
 
-  if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'https?://[^" ]*(bom\.gov\.au|open-meteo\.com|nemweb|aemo\.com|openelectricity|melbournewater|emergency\.vic)'; then
+  if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'https?://[^" ]*(bom\.gov\.au|open-meteo\.com|nemweb|aemo\.com|openelectricity|melbournewater|emergency\.vic|adsb\.lol|adsb\.fi|celestrak|aisstream)'; then
     fail env_no_third_party "third-party upstream URL in health/profile"
   else pass env_no_third_party; fi
 
-  if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'EPA_API_KEY|OPENELECTRICITY_API_KEY|Bearer '; then
+  if printf '%s\n%s' "$hbody" "$tbody" | gq -iE 'EPA_API_KEY|OPENELECTRICITY_API_KEY|AISSTREAM_API_KEY|Bearer '; then
     fail env_no_secrets "key material pattern in health/profile"
   else pass env_no_secrets; fi
 
@@ -194,6 +194,30 @@ hud10_checks() {
   elif [ -z "$gage" ]; then skip grid_fresh "grid not polled yet (just restarted?)"
   elif [ "$gage" -gt 900 ]; then fail grid_fresh "grid is ${gage}s old"
   else pass "grid_fresh age=${gage}s"; fi
+
+  # Phase 5 (HAZ-01/03, SKY-01..03): hazards, sky and bay. Names, ages and states only.
+  local hage sstate
+  if printf '%s' "$tbody" | gq '"hazards"' && printf '%s' "$tbody" | gq '"haz:feed"'; then pass hazards_layer
+  else fail hazards_layer "hazards layer or haz:feed missing from profile"; fi
+
+  hage="$(printf '%s' "$hbody" | sed -n 's/.*"hazards" *: *{[^}]*"age_s" *: *\([0-9][0-9]*\).*/\1/p')"
+  if [ -z "$hage" ] && [ "${up:-0}" -gt 300 ]; then fail hazards_fresh "no hazards data ${up}s after start"
+  elif [ -z "$hage" ]; then skip hazards_fresh "hazards not polled yet (just restarted?)"
+  elif [ "$hage" -gt 600 ]; then fail hazards_fresh "hazards feed is ${hage}s old"
+  else pass "hazards_fresh age=${hage}s"; fi
+
+  miss=""
+  for lid in planes satellites; do
+    if ! printf '%s' "$tbody" | gq "\"$lid\""; then miss="$miss $lid"; fi
+  done
+  if [ -z "$miss" ]; then pass sky_layers; else fail sky_layers "missing from live profile:$miss"; fi
+
+  sstate="$(printf '%s' "$hbody" | sed -n 's/.*"ships" *: *{[^}]*"state" *: *"\([a-z_]*\)".*/\1/p')"
+  case "$sstate" in
+    ok|connecting|source_offline) pass "ships_state ${sstate}" ;;
+    no_key) skip ships_state "no AIS key (D-09)" ;;
+    *) fail ships_state "ships state '${sstate}'" ;;
+  esac
 
   wstate="$(printf '%s' "$hbody" | sed -n 's/.*"water" *: *{[^}]*"state" *: *"\([a-z_]*\)".*/\1/p')"
   case "$wstate" in
@@ -245,6 +269,17 @@ EOF_PLACES
       else bad="$bad $pid"; fi
     done
     if [ -n "$bad" ]; then fail place_cameras "bad camera profile for:$bad"; else pass place_cameras; fi
+  fi
+
+  # D-07/D-13: planes, satellites and ships are live-point layers; no saved place gets them
+  if [ -z "$nocam_ids$cam_ids" ]; then skip place_no_sky "no saved places"
+  else
+    bad=""
+    for pid in $nocam_ids $cam_ids; do
+      body="$(curl -s --max-time 10 "$base/api/profile?place=$pid" 2>/dev/null || true)"
+      if printf '%s' "$body" | gq -E '"(planes|satellites|ships)"'; then bad="$bad $pid"; fi
+    done
+    if [ -n "$bad" ]; then fail place_no_sky "sky/bay layers for:$bad"; else pass place_no_sky; fi
   fi
 
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

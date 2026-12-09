@@ -69,6 +69,11 @@ ENV_CHECKS = (
     "grid_fresh",
     "water_state",
     "air_source",
+    "hazards_layer",
+    "hazards_fresh",
+    "sky_layers",
+    "place_no_sky",
+    "ships_state",
 )
 
 
@@ -96,3 +101,15 @@ def test_env_example_key_names_are_read_by_settings():
     for name in names:
         if "EPA" in name or "OPENELECTRICITY" in name or "AISSTREAM" in name:
             assert name in aliases, name
+
+
+def test_verify_phase5_patterns():
+    raw = (DEPLOY / "verify.sh").read_bytes()
+    sh = raw.decode("utf-8")
+    assert "| grep -q" not in sh
+    secret = next(ln for ln in sh.splitlines() if "EPA_API_KEY|" in ln)
+    assert "AISSTREAM_API_KEY" in secret
+    third = next(ln for ln in sh.splitlines() if "emergency" in ln and "bom" in ln)
+    for host in ("adsb", "celestrak", "aisstream"):
+        assert host in third, host
+    assert bytes([13]) not in raw and bytes([0]) not in raw
