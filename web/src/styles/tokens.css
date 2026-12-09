@@ -1,78 +1,153 @@
-:root {
-  --c-bg: #000000;
-  --c-surface: #08131D;
-  --c-frame: #1C3A52;
-  --c-blue: #5E8AA8;
-  --c-red: #E0202A;
-  --c-red-deep: #7A0F15;
-  --c-text: #E8EEF4;
-  --c-dim: #7E92A3;
-  --c-on-red: #FFFFFF;
-
-  --s-xs: 4px;
-  --s-sm: 8px;
-  --s-md: 16px;
-  --s-lg: 24px;
-  --s-xl: 32px;
-  --s-2xl: 48px;
-  --s-3xl: 64px;
-
-  --bw: 1px;
-  --marker-w: 4px;
-  --close-box: 24px;
-
-  --fs-label: 12px;
-  --fs-body: 16px;
-  --fs-countdown: 20px;
-  --fs-display: 28px;
-  --lh-label: 18px;
-  --lh-body: 24px;
-  --lh-countdown: 24px;
-  --lh-display: 36px;
-
-  --f-title: "Silkscreen", ui-monospace, monospace;
-  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
-
-  --t-fade: 120ms;
-}
-:root {
-  --c-backdrop: rgba(0, 0, 0, 0.72);
-}
-:root {
-  --c-land: #05070D;
-  --c-water: #0A1424;
-  --c-park: #07141C;
-  --c-road-minor: #12283A;
-  --c-road-major: #24465F;
-  --c-rail: #1C3A52;
-  --c-building: #1B3A56;
-  --c-building-hot: #E0202A;
-  --c-grid: #0B1C2B;
-  --c-map-label: #4F6A80;
-  --c-acc-fill: rgba(94,138,168,0.12);
-  --c-acc-line: rgba(94,138,168,0.60);
-  --c-panel: rgba(0,0,0,0.88);
-
-  --drawer-handle: 24px;
-  /* border 1 + handle 24 + list pad 8 + slot1 72 + 8 + slot2 60 + 8 + slot3 60 + list pad 8 (CR-01-W) */
-  --drawer-peek: 249px;
-  --tag-icon: 32px;
-  --tag-icon-compact: 24px;
-  --tag-hit: 48px;
-  --card-w: 224px;
-  --card-gap: 16px;
-
-  /* Phase 3 transit */
-  --tag-stop: 40px;
-  --tag-veh: 24px;
-  --card-w-wide: 240px;
-  --pointer-h: 32px;
-  --pointer-max-w: 208px;
-  --o-stale: 0.55;
-  --o-fade: 0.35;
-
-  /* Phase 4 chips */
-  --chip-row-h: 44px;
+:root {
+
+  --c-bg: #000000;
+
+  --c-surface: #08131D;
+
+  --c-frame: #1C3A52;
+
+  --c-blue: #5E8AA8;
+
+  --c-red: #E0202A;
+
+  --c-red-deep: #7A0F15;
+
+  --c-text: #E8EEF4;
+
+  --c-dim: #7E92A3;
+
+  --c-on-red: #FFFFFF;
+
+
+
+  --s-xs: 4px;
+
+  --s-sm: 8px;
+
+  --s-md: 16px;
+
+  --s-lg: 24px;
+
+  --s-xl: 32px;
+
+  --s-2xl: 48px;
+
+  --s-3xl: 64px;
+
+
+
+  --bw: 1px;
+
+  --marker-w: 4px;
+
+  --close-box: 24px;
+
+
+
+  --fs-label: 12px;
+
+  --fs-body: 16px;
+
+  --fs-countdown: 20px;
+
+  --fs-display: 28px;
+
+  --lh-label: 18px;
+
+  --lh-body: 24px;
+
+  --lh-countdown: 24px;
+
+  --lh-display: 36px;
+
+
+
+  --f-title: "Silkscreen", ui-monospace, monospace;
+
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+
+
+
+  --t-fade: 120ms;
+
+}
+
+:root {
+
+  --c-backdrop: rgba(0, 0, 0, 0.72);
+
+}
+
+:root {
+
+  --c-land: #05070D;
+
+  --c-water: #0A1424;
+
+  --c-park: #07141C;
+
+  --c-road-minor: #12283A;
+
+  --c-road-major: #24465F;
+
+  --c-rail: #1C3A52;
+
+  --c-building: #1B3A56;
+
+  --c-building-hot: #E0202A;
+
+  --c-grid: #0B1C2B;
+
+  --c-map-label: #4F6A80;
+
+  --c-acc-fill: rgba(94,138,168,0.12);
+
+  --c-acc-line: rgba(94,138,168,0.60);
+
+  --c-panel: rgba(0,0,0,0.88);
+
+
+
+  --drawer-handle: 24px;
+
+  /* border 1 + handle 24 + list pad 8 + slot1 72 + 8 + slot2 60 + 8 + slot3 60 + list pad 8 (CR-01-W) */
+
+  --drawer-peek: 249px;
+
+  --tag-icon: 32px;
+
+  --tag-icon-compact: 24px;
+
+  --tag-hit: 48px;
+
+  --card-w: 224px;
+
+  --card-gap: 16px;
+
+
+
+  /* Phase 3 transit */
+
+  --tag-stop: 40px;
+
+  --tag-veh: 24px;
+
+  --card-w-wide: 240px;
+
+  --pointer-h: 32px;
+
+  --pointer-max-w: 208px;
+
+  --o-stale: 0.55;
+
+  --o-fade: 0.35;
+
+
+
+  /* Phase 4 chips */
+
+  --chip-row-h: 44px;
+
   --chip-h: 24px;
   /* Phase 4 radar */
   --o-radar: 0.5;
@@ -82,4 +157,6 @@
   --switch-w: 40px;
   --switch-h: 24px;
   --switch-thumb: 16px;
+  /* Phase 5 hazard area fill; mirrored in web/src/map/map.ts (hazard-fill) */
+  --o-hazard-fill: 0.16;
 }

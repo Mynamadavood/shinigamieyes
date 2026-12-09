@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nowMs, setOffset } from "../clock";
-import { MAX_FULL, MAX_TOTAL, NEAR_M, RED_CAP, EXPAND_ZOOM, MAX_VEHICLES, GLIDE_MS, JUMP_M, FADE_AFTER_S, REMOVE_AFTER_S, assignTags, labelSide, rankTags, TagLayer, type TagCand } from "./tags";
+import { PRIO, MAX_FULL, MAX_TOTAL, NEAR_M, RED_CAP, EXPAND_ZOOM, MAX_VEHICLES, GLIDE_MS, JUMP_M, FADE_AFTER_S, REMOVE_AFTER_S, assignTags, labelSide, rankTags, TagLayer, type TagCand } from "./tags";
 
 function cand(i: number, p: Partial<TagCand> = {}): TagCand {
-  return { id: `c${i}`, x: i * 300, y: 0, dist: 100 + i, label: "Camera", icon: "cctv", prio: 2, ...p };
+  return { id: `c${i}`, x: i * 300, y: 0, dist: 100 + i, label: "Camera", icon: "cctv", prio: PRIO.camera, ...p };
 }
 const many = (n: number) => Array.from({ length: n }, (_, i) => cand(i));
 
@@ -588,5 +588,130 @@ describe("vehicles", () => {
     els[0].click();
     expect(card.open.mock.calls[0][1].title).toBe("TRAM 96");
     layer.destroy();
+  });
+});
+
+describe("PRIO", () => {
+  it("orders stop, vehicle, plane, ship, hazard, camera", () => {
+    expect(PRIO).toEqual({ stop: 0, vehicle: 1, plane: 2, ship: 3, hazard: 4, camera: 5 });
+    const r = rankTags([
+      cand(1, { prio: PRIO.camera }), cand(2, { prio: PRIO.hazard }), cand(3, { prio: PRIO.ship }),
+      cand(4, { prio: PRIO.plane }), cand(5, { prio: PRIO.vehicle }), cand(6, { prio: PRIO.stop }),
+    ]);
+    expect(r.map((c) => c.prio)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+});
+
+describe("hazard label budget", () => {
+  const hz = (i: number, p: Partial<TagCand> = {}): TagCand =>
+    ({ id: `h${i}`, x: i * 300, y: 800, dist: 1000 + i, label: "Fire", icon: "haz-fire", prio: PRIO.hazard, ...p });
+  it("keeps up to 3 red hazards labelled and exempt from cap and overlap", () => {
+    const stops = Array.from({ length: 10 }, (_, i): TagCand => ({ id: `s${i}`, x: i * 300, y: 500, dist: 50 + i, label: "s", icon: "stop-tram", prio: PRIO.stop }));
+    // all four sit on the same spot: only the guarantee keeps the first three labelled
+    const reds = Array.from({ length: 4 }, (_, i) => hz(i, { x: 100, y: 100, red: true }));
+    const r = assignTags(rankTags([...stops, ...reds]), 15);
+    expect([...r.red].sort()).toEqual(["h0", "h1", "h2"]);
+    for (const id of ["h0", "h1", "h2"]) expect(r.full.has(id)).toBe(true);
+    expect(r.full.has("h3")).toBe(false);
+  });
+  it("never labels more than 20 with 6 stops, 8 vehicles, 4 red hazards and 4 near cameras", () => {
+    const stops = Array.from({ length: 6 }, (_, i): TagCand => ({ id: `s${i}`, x: i * 300, y: 400, dist: 50 + i, label: "s", icon: "stop-tram", prio: PRIO.stop }));
+    const vs = Array.from({ length: 8 }, (_, i): TagCand => ({ id: `v${i}`, x: i * 20, y: 0, dist: 100 + i, label: "9", icon: "veh-tram", prio: PRIO.vehicle }));
+    const reds = Array.from({ length: 4 }, (_, i) => hz(i, { red: true, x: i * 300, y: 900 }));
+    const cams = Array.from({ length: 4 }, (_, i) => cand(i, { x: i * 300, y: 1300, dist: 5 + i }));
+    const r = assignTags(rankTags([...stops, ...vs, ...reds, ...cams]), 18);
+    expect(r.full.size).toBe(MAX_FULL);
+    expect(r.full.has("h3")).toBe(false);
+    expect(r.full.has("c3")).toBe(false);
+  });
+  it("lets non-red hazards compete after planes and ships, before cameras", () => {
+    const plane = cand(0, { prio: PRIO.plane, x: 0, y: 0 });
+    const ship = cand(1, { prio: PRIO.ship, x: 300, y: 0 });
+    const haz = hz(2, { x: 600, y: 0 });
+    const camera = cand(3, { x: 900, y: 0 });
+    const r = assignTags(rankTags([camera, haz, ship, plane]), 15, 176, 32);
+    expect(r.rendered.map((c) => c.id)).toEqual(["c0", "c1", "h2", "c3"]);
+  });
+});
+
+describe("TagLayer hazards", () => {
+  const hazItem = (id: string, over: Record<string, unknown> = {}, o: Partial<Record<string, unknown>> = {}): any => ({
+    id, layer: "hazards", group: id, name: "Raw upstream name", verb: "hazard", target_ts: null, kind: "environment",
+    severity: 1, detail: { kind: "grass_fire", level: "advice", dist_m: 1200, dir: "NE", ...over },
+    geom: { type: "Point", coordinates: [144.9, -37.8] }, fetched_at: 0, stale_after_s: null, computed: false, ...o,
+  });
+  const setup = () => {
+    const added: HTMLElement[] = [];
+    const marker: any = { setLngLat: () => marker, addTo: () => marker, remove: () => marker };
+    const card: any = { isOpen: () => false, update: vi.fn(), close: vi.fn(), open: vi.fn(), replace: vi.fn() };
+    const layer = new TagLayer({
+      map: { project: (l) => ({ x: l[0] * 1000, y: 0 }), getZoom: () => 15, on: vi.fn() },
+      card,
+      createMarker: (el) => {
+        added.push(el);
+        return marker;
+      },
+    });
+    layer.setOrigin({ lat: -37.8, lon: 144.9 });
+    return { layer, added, card };
+  };
+  const useHref = (el: HTMLElement) => el.querySelector("use")!.getAttribute("href");
+
+  it("builds a blue hazard tag with the table name and class glyph", () => {
+    const { layer, added } = setup();
+    layer.update([hazItem("haz:a")]);
+    expect(added).toHaveLength(1);
+    const el = added[0];
+    expect(el.classList.contains("hazard")).toBe(true);
+    expect(el.classList.contains("red")).toBe(false);
+    expect(el.querySelector(".tag-label")!.textContent).toBe("Grass fire");
+    expect(useHref(el)).toBe("/icons.svg#haz-fire");
+    expect(el.getAttribute("aria-label")).toBe("Grass fire, 1.2 kilometres north-east, advice");
+  });
+  it("marks severity 3 red and planned burns dashed, never red", () => {
+    const { layer, added } = setup();
+    layer.update([
+      hazItem("haz:r", { level: "watch_and_act" }, { severity: 3 }),
+      hazItem("haz:b", { kind: "planned_burn", planned: true, level: null }, { severity: 3, geom: { type: "Point", coordinates: [144.9005, -37.8] } }),
+    ]);
+    const r = added.find((e) => e.getAttribute("aria-label")!.includes("watch and act"))!;
+    const b = added.find((e) => e !== r)!;
+    expect(r.classList.contains("red")).toBe(true);
+    expect(b.classList.contains("burn")).toBe(true);
+    expect(b.classList.contains("red")).toBe(false);
+  });
+  it("picks the glyph by kind and falls back to warn", () => {
+    const { layer, added } = setup();
+    const at = (x: number) => ({ geom: { type: "Point", coordinates: [144.9 + x, -37.8] } });
+    layer.update([
+      hazItem("haz:f", { kind: "flood" }, at(0.0001)),
+      hazItem("haz:s", { kind: "gale" }, at(0.0002)),
+      hazItem("haz:t", { kind: "tree_down" }, at(0.0003)),
+    ]);
+    expect(added.map(useHref)).toEqual(["/icons.svg#haz-flood", "/icons.svg#haz-storm", "/icons.svg#warn"]);
+  });
+  it("tags a polygon-only hazard at label_pt and skips one with neither", () => {
+    const { layer, added } = setup();
+    layer.update([
+      hazItem("haz:p", { label_pt: [144.901, -37.8] }, { geom: null }),
+      hazItem("haz:n", {}, { geom: null }),
+    ]);
+    expect(added).toHaveLength(1);
+  });
+  it("opens the hazard card from the table, not the raw name", () => {
+    const { layer, added, card } = setup();
+    layer.update([hazItem("haz:a", { loc: "Bulla Rd" })]);
+    added[0].click();
+    const c = card.open.mock.calls[0][1];
+    expect(c.title).toBe("ADVICE");
+    expect(c.primary).toBe("Grass fire");
+    expect(JSON.stringify(c)).not.toContain("Raw upstream name");
+    expect(c.link.text).toBe("Open VicEmergency");
+  });
+  it("speaks whole km for saved places", () => {
+    const { layer, added } = setup();
+    layer.setOrigin("server");
+    layer.update([hazItem("haz:a")]);
+    expect(added[0].getAttribute("aria-label")).toBe("Grass fire, about 1 kilometre north-east, advice");
   });
 });

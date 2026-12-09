@@ -66,4 +66,16 @@
     <path d="M4 12l8 3 8-3"/>
     <path d="M4 17l8 3 8-3"/>
   </symbol>
+  <symbol id="haz-fire" viewBox="0 0 24 24">
+    <path d="M12 2L18 11V16L15 22H9L6 16V11z"/>
+    <path d="M12 12L15 16V18L12 20L9 18V16z"/>
+  </symbol>
+  <symbol id="haz-flood" viewBox="0 0 24 24">
+    <path d="M2 8l3-3 3 3 3-3 3 3 3-3 3 3"/>
+    <path d="M2 13l3-3 3 3 3-3 3 3 3-3 3 3"/>
+    <path d="M2 18l3-3 3 3 3-3 3 3 3-3 3 3"/>
+  </symbol>
+  <symbol id="haz-storm" viewBox="0 0 24 24">
+    <path d="M14 2L7 13h5l-3 9 9-12h-5z"/>
+  </symbol>
 </svg>

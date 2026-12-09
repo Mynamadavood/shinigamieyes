@@ -7,6 +7,8 @@ import type { Card } from "./card";
 import { cameraCardContent, fmtDistance, spokenDistance } from "./camera-card";
 import { modeName, modeWord, shortStopName, walkMinText, walkSecondsFor } from "../transit";
 import { stopCardContent, stopDisruptions, vehicleCardContent, type TransitCardContext } from "./transit-card";
+import { hazardCardContent } from "./sky-card";
+import { DIR_WORDS, HAZARD_NAMES, LEVEL_CHIPS, STATUS_WORDS } from "../hazards";
 import type { CardContent } from "./card";
 
 export const MAX_FULL = 20;
@@ -41,7 +43,15 @@ export function labelSide(x: number, labelW: number, viewportW: number, iconW = 
   return rightEnd > viewportW - LABEL_EDGE && leftStart >= LABEL_EDGE ? "left" : "right";
 }
 
+/** Shared label-budget priority, lowest first (UI-SPEC "Label Budget"); red guarantees are handled in assignTags. */
+export const PRIO = { stop: 0, vehicle: 1, plane: 2, ship: 3, hazard: 4, camera: 5 } as const;
+export type Prio = (typeof PRIO)[keyof typeof PRIO];
+
 export type TagIcon =
+  | "haz-fire"
+  | "haz-flood"
+  | "haz-storm"
+  | "warn"
   | "cctv"
   | "speed-cam"
   | "redlight-cam"
@@ -58,8 +68,9 @@ export interface TagCand {
   dist: number;
   label: string;
   icon: TagIcon;
-  /** label priority: stop 0, vehicle 1, camera 2 */
-  prio: 0 | 1 | 2;
+  prio: Prio;
+  /** severity-3 hazard: one of up to RED_CAP always-labelled red hazards */
+  red?: boolean;
 }
 
 /** Stop tags are 40px tall, everything else 32px (collision test). */
@@ -81,41 +92,58 @@ export function assignTags(
   w = 176,
   h = 32,
 ): { full: Set<string>; red: Set<string>; rendered: TagCand[] } {
+  // guarantees: up to RED_CAP red hazards, then up to RED_CAP within-30 m cameras (nearest first)
   const red = new Set<string>();
+  let redHaz = 0;
+  let redCam = 0;
   for (const c of ranked) {
-    if (red.size >= RED_CAP) break;
-    if (c.prio === 2 && c.dist <= NEAR_M) red.add(c.id);
+    if (c.prio === PRIO.hazard && c.red && redHaz < RED_CAP) {
+      redHaz++;
+      red.add(c.id);
+    }
+  }
+  for (const c of ranked) {
+    if (c.prio === PRIO.camera && c.dist <= NEAR_M && redCam < RED_CAP) {
+      redCam++;
+      red.add(c.id);
+    }
   }
 
   const cap = zoom >= EXPAND_ZOOM ? MAX_FULL : BASE_FULL;
   const full = new Set<string>();
   const boxes: TagCand[] = [];
+  // order of take: stops, vehicles, red hazards, red cameras, then planes, ships, hazards, cameras.
   // stops are always labelled, never demoted, and keep their boxes for collision
   for (const c of ranked) {
-    if (c.prio !== 0) continue;
+    if (c.prio !== PRIO.stop) continue;
     full.add(c.id);
     boxes.push(c);
   }
   // vehicles are labelled (their badge is the label), exempt from cap and overlap, at most MAX_VEHICLES
   const vehicles = new Set<string>();
   for (const c of ranked) {
-    if (c.prio !== 1 || vehicles.size >= MAX_VEHICLES) continue;
+    if (c.prio !== PRIO.vehicle || vehicles.size >= MAX_VEHICLES) continue;
     vehicles.add(c.id);
     full.add(c.id);
     boxes.push(c);
   }
+  // red hazards, then red cameras: always labelled and exempt from cap and overlap (D-13, WR-W6)
+  for (const kind of [PRIO.hazard, PRIO.camera]) {
+    for (const c of ranked) {
+      if (c.prio !== kind || !red.has(c.id)) continue;
+      full.add(c.id);
+      boxes.push(c);
+    }
+  }
   for (const c of ranked) {
-    if (c.prio === 0 || c.prio === 1) continue;
-    // within-30 m red cameras (up to RED_CAP) keep their label even when the cap is used up
-    if (full.size >= cap && !red.has(c.id)) continue;
-    // a lower-ranked label that would overlap a kept one is demoted to a compact icon; red
-    // within-30 m cameras are always labelled (D-13), like stops, so they skip this test (WR-W6)
+    if (c.prio === PRIO.stop || c.prio === PRIO.vehicle || red.has(c.id)) continue;
+    if (full.size >= cap) continue;
+    // a lower-ranked label that would overlap a kept one is demoted to a compact icon
     if (
-      !red.has(c.id) &&
       boxes.some(
         (b) =>
           Math.abs(b.x - c.x) < w &&
-          Math.abs(b.y - c.y) < (b.prio === 0 || c.prio === 0 ? STOP_H : h),
+          Math.abs(b.y - c.y) < (b.prio === PRIO.stop || c.prio === PRIO.stop ? STOP_H : h),
       )
     ) {
       continue;
@@ -128,7 +156,7 @@ export function assignTags(
   const kept: TagCand[] = [];
   const keptCompact: TagCand[] = [];
   for (const c of ranked) {
-    if (c.prio === 1 && !vehicles.has(c.id)) continue;
+    if (c.prio === PRIO.vehicle && !vehicles.has(c.id)) continue;
     if (full.has(c.id)) {
       kept.push(c);
       continue;
@@ -188,15 +216,17 @@ interface Glide {
 }
 
 interface KindDesc {
-  prio: 0 | 1 | 2;
+  prio: Prio;
   icon(item: Item): TagIcon;
-  spoken(item: Item, dist: number, walkS: number): string;
+  /** `approx`: the origin is a saved place, so hazard distances are whole km (T-05-04-04) */
+  spoken(item: Item, dist: number, walkS: number, approx?: boolean): string;
   cardContent(
     item: Item,
     dist: number,
     walkS: number,
     ctx: TransitCardContext | null,
     nowMs: number,
+    approx?: boolean,
   ): CardContent;
 }
 
@@ -206,14 +236,14 @@ function stopMode(item: Item): "train" | "tram" | "bus" {
 }
 
 const CAMERA_DESC: KindDesc = {
-  prio: 2,
+  prio: PRIO.camera,
   icon: (item) => iconFor(item.group),
   spoken: (item, dist) => `${spokenType(item.group)}, ${spokenDistance(dist)} away`,
   cardContent: (item, dist) => cameraCardContent(item, dist),
 };
 
 const STOP_DESC: KindDesc = {
-  prio: 0,
+  prio: PRIO.stop,
   icon: (item) => `stop-${stopMode(item)}` as TagIcon,
   spoken: (item, dist, walkS) => {
     const mode = stopMode(item);
@@ -261,13 +291,44 @@ function vehSpoken(item: Item, nowMs: number): string {
 }
 
 const VEHICLE_DESC: KindDesc = {
-  prio: 1,
+  prio: PRIO.vehicle,
   icon: (item) => `veh-${vehMode(item)}` as TagIcon,
   spoken: (item) => vehSpoken(item, nowMs()),
   cardContent: (item, _dist, _walkS, _ctx, now) => vehicleCardContent(item, now),
 };
 
+const HAZ_ICONS: Record<string, TagIcon> = {
+  bushfire: "haz-fire", grass_fire: "haz-fire", structure_fire: "haz-fire", vehicle_fire: "haz-fire",
+  fire: "haz-fire", planned_burn: "haz-fire", flood: "haz-flood", storm: "haz-storm", gale: "haz-storm",
+  weather: "haz-storm",
+};
+
+function hazName(item: Item): string {
+  return HAZARD_NAMES[String(item.detail?.["kind"])] ?? "Incident";
+}
+
+function isRedHazard(item: Item): boolean {
+  return item.severity === 3 && item.detail?.["planned"] !== true;
+}
+
+const HAZARD_DESC: KindDesc = {
+  prio: PRIO.hazard,
+  icon: (item) => HAZ_ICONS[String(item.detail?.["kind"])] ?? "warn",
+  spoken: (item, dist, _walkS, approx) => {
+    const d = item.detail ?? {};
+    const dir = typeof d["dir"] === "string" ? DIR_WORDS[d["dir"]] : undefined;
+    const km = Math.max(1, Math.round(dist / 1000));
+    const far = approx ? `about ${km} ${km === 1 ? "kilometre" : "kilometres"}` : `${spokenDistance(dist)}`;
+    const where = d["covers"] === true ? "here" : `${far}${dir ? ` ${dir}` : ""}`;
+    const level = d["planned"] === true ? "planned" : LEVEL_CHIPS[String(d["level"])]?.text.toLowerCase();
+    const tail = level ?? STATUS_WORDS[String(d["status"])];
+    return `${hazName(item)}, ${where}${tail ? `, ${tail}` : ""}`;
+  },
+  cardContent: (item, _dist, _walkS, _ctx, now, approx) => hazardCardContent(item, now, approx === true),
+};
+
 function descFor(item: Item): KindDesc {
+  if (item.layer === "hazards") return HAZARD_DESC;
   return item.layer === "transit_stops" ? STOP_DESC : item.layer === "transit_vehicles" ? VEHICLE_DESC : CAMERA_DESC;
 }
 
@@ -289,14 +350,20 @@ function spokenType(group: string): string {
   return group === "speed" ? "Speed camera" : group === "redlight" ? "Red-light camera" : "CCTV camera";
 }
 
-function pointOf(item: Item): [number, number] | null {
-  const g = item.geom as { type?: unknown; coordinates?: unknown } | null;
-  if (!g || g.type !== "Point" || !Array.isArray(g.coordinates)) return null;
-  const [lon, lat] = g.coordinates as unknown[];
+function lonLat(c: unknown): [number, number] | null {
+  if (!Array.isArray(c)) return null;
+  const [lon, lat] = c as unknown[];
   if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat)) {
     return null;
   }
   return [lon, lat];
+}
+
+/** The tag position: a Point geom, or for a polygon-only hazard the server's `detail.label_pt`. */
+export function pointOf(item: Item): [number, number] | null {
+  const g = item.geom as { type?: unknown; coordinates?: unknown } | null;
+  const p = g && g.type === "Point" ? lonLat(g.coordinates) : null;
+  return p ?? (item.layer === "hazards" ? lonLat(item.detail?.["label_pt"]) : null);
 }
 
 /** A point the phone knows, "server" (saved place: use detail.distance_m) or null (hide all). */
@@ -369,7 +436,12 @@ export class TagLayer {
     use.setAttribute("href", `/icons.svg#${descFor(item).icon(item)}`);
     svg.appendChild(use);
     icon.appendChild(svg);
-    if (descFor(item).prio === 1) {
+    if (descFor(item).prio === PRIO.hazard) {
+      el.classList.add("hazard");
+      if (isRedHazard(item)) el.classList.add("red");
+      else if (item.detail?.["planned"] === true) el.classList.add("burn");
+    }
+    if (descFor(item).prio === PRIO.vehicle) {
       el.classList.add("vehicle");
       const badge = document.createElement("div");
       badge.className = "veh-badge";
@@ -389,7 +461,7 @@ export class TagLayer {
     const chip = document.createElement("div");
     chip.className = "tag-label";
     let metaEl: HTMLElement | null = null;
-    if (descFor(item).prio === 0) {
+    if (descFor(item).prio === PRIO.stop) {
       el.classList.add("stop");
       const nameEl = document.createElement("span");
       nameEl.className = "stop-name";
@@ -398,7 +470,7 @@ export class TagLayer {
       metaEl.className = "stop-meta";
       chip.append(nameEl, metaEl);
     } else {
-      chip.textContent = item.name;
+      chip.textContent = descFor(item).prio === PRIO.hazard ? hazName(item) : item.name;
     }
     const tick = document.createElement("div");
     tick.className = "tag-tick";
@@ -441,6 +513,11 @@ export class TagLayer {
       if (isVeh) {
         dist = o === "server" ? 0 : haversineM(o.lat, o.lon, l.lngLat[1], l.lngLat[0]);
         walkS = 0;
+      } else if (l.item.layer === "hazards") {
+        // the server measured to the nearest part of the area, which a tag point cannot show
+        const dm = Number(l.item.detail?.["dist_m"]);
+        dist = Number.isFinite(dm) ? dm : o === "server" ? 0 : haversineM(o.lat, o.lon, l.lngLat[1], l.lngLat[0]);
+        walkS = 0;
       } else if (o === "server") {
         dist = Number(l.item.detail?.["distance_m"]);
         if (!Number.isFinite(dist)) continue;
@@ -458,9 +535,10 @@ export class TagLayer {
         x: p.x,
         y: p.y,
         dist,
-        label: l.item.name,
+        label: desc.prio === PRIO.hazard ? hazName(l.item) : l.item.name,
         icon: desc.icon(l.item),
         prio: desc.prio,
+        ...(isRedHazard(l.item) && desc.prio === PRIO.hazard ? { red: true } : {}),
       });
     }
     const { full, red, rendered } = assignTags(rankTags(cands), map.getZoom());
@@ -485,7 +563,7 @@ export class TagLayer {
       e.dist = c.dist;
       e.walkS = walkS;
       const desc = descFor(l.item);
-      if (desc.prio === 1) {
+      if (desc.prio === PRIO.vehicle) {
         const moved = this.syncVehicle(e, l.lngLat, now);
         // a new ETA, LIVE/SCHED or heading stop at the same position still refreshes the open card (WR-W7)
         if (!moved && prevItem !== l.item && c.id === this.selectedId && this.deps.card.isOpen()) {
@@ -497,7 +575,7 @@ export class TagLayer {
         e.added = true;
         this.markGroup(e.el);
       }
-      if (desc.prio === 1) {
+      if (desc.prio === PRIO.vehicle) {
         e.el.classList.add("full");
         e.el.classList.remove("compact", "near", "flip");
         this.applyVehicleLook(e, now);
@@ -506,11 +584,11 @@ export class TagLayer {
       const isFull = full.has(c.id);
       e.el.classList.toggle("full", isFull);
       e.el.classList.toggle("compact", !isFull);
-      e.el.classList.toggle("near", red.has(c.id));
+      e.el.classList.toggle("near", desc.prio === PRIO.camera && red.has(c.id));
       if (isFull) {
         const chip = e.el.querySelector<HTMLElement>(".tag-label");
         const vw = this.deps.viewportWidth ? this.deps.viewportWidth() : window.innerWidth;
-        e.el.classList.toggle("flip", labelSide(c.x, chip?.offsetWidth ?? 0, vw, desc.prio === 0 ? STOP_H : 32) === "left");
+        e.el.classList.toggle("flip", labelSide(c.x, chip?.offsetWidth ?? 0, vw, desc.prio === PRIO.stop ? STOP_H : 32) === "left");
       } else {
         e.el.classList.remove("flip");
       }
@@ -646,7 +724,7 @@ export class TagLayer {
   /** Warning badge and aria suffix for a stop tag from the card context disruptions (D-16, D-17). */
   private applyBadge(e: Entry): void {
     const desc = descFor(e.item);
-    let label = desc.spoken(e.item, e.dist, e.walkS);
+    let label = desc.spoken(e.item, e.dist, e.walkS, this.origin === "server");
     let warn: 0 | 1 | 3 = 0;
     if (e.item.layer === "transit_stops") {
       const list = stopDisruptions(e.item, this.cardCtx);
@@ -702,8 +780,8 @@ export class TagLayer {
     if (!e) return;
     const { card } = this.deps;
     const desc = descFor(e.item);
-    card.open(e.el, desc.cardContent(e.item, e.dist, e.walkS, this.cardCtx, nowMs()), {
-      near: desc.prio === 2 && e.dist <= NEAR_M,
+    card.open(e.el, desc.cardContent(e.item, e.dist, e.walkS, this.cardCtx, nowMs(), this.origin === "server"), {
+      near: desc.prio === PRIO.camera && e.dist <= NEAR_M,
       onClose: () => {
         e.el.classList.remove("selected");
         if (this.selectedId === id) this.selectedId = null;

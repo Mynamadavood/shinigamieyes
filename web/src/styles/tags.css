@@ -372,3 +372,40 @@ svg.leader.near rect { fill: var(--c-red); }
 @media (prefers-reduced-motion: reduce) {
   .map-tag.vehicle { transition: none; }
 }
+
+/* hazards (HAZ-01, D-01): blue by default, red only for severity 3, dashed and dim for planned burns */
+.map-tag.hazard.red .tag-icon { border-color: var(--c-red); color: var(--c-red); }
+.map-tag.hazard.red .tag-tick { background: var(--c-red); }
+.map-tag.hazard.red .tag-label {
+  background: var(--c-red-deep);
+  border-color: var(--c-red);
+  color: var(--c-on-red);
+  font-weight: 700;
+}
+.map-tag.hazard.red.selected .tag-icon,
+.map-tag.hazard.red.selected .tag-label { box-shadow: 0 var(--s-xs) 0 0 var(--c-red); }
+.map-tag.hazard.burn .tag-icon,
+.map-tag.hazard.burn .tag-label { border: var(--bw) dashed var(--c-frame); color: var(--c-dim); }
+.map-tag.hazard.burn .tag-tick { background: var(--c-frame); }
+
+/* hazard card (width 240, frame and title red for severity 3) */
+.card.hazard { width: var(--card-w-wide); }
+.card.hazard.red { border-color: var(--c-red); }
+.card.hazard.red .card-title { color: var(--c-red); }
+.card-link {
+  box-sizing: border-box;
+  margin-top: var(--s-sm);
+  min-height: var(--s-2xl);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-panel);
+  border: var(--bw) solid var(--c-blue);
+  color: var(--c-text);
+  font-family: var(--f-mono);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  text-decoration: none;
+}
+.card-link:active { background: var(--c-surface); }
