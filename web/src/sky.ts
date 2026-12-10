@@ -98,7 +98,7 @@ function passRow(item: Item, layer: Layer, nowMs: number): RowVM | null {
 
 const STATUS_LINE: Record<string, string> = {
   loading: "sky · loading",
-  none: "sky · no visible pass in the next 48 h",
+  none: "sky · no visible pass in the next 10 days",
   unavailable: "sky · satellite data unavailable",
 };
 

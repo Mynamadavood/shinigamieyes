@@ -6,7 +6,7 @@ import type { PassSheetRow } from "../sky";
 import { startTicker } from "../ticker";
 import type { Profile } from "../types";
 
-export const NO_PASSES = "No visible pass in the next 48 h.";
+export const NO_PASSES = "No visible pass in the next 10 days.";
 export const VISIBLE_NOTE = "Visible means a dark sky, the satellite sunlit and at least 10° up.";
 export const CELESTRAK_CREDIT = "Satellite elements: CelesTrak";
 
@@ -17,7 +17,7 @@ const el = (tag: string, cls: string, text?: string): HTMLElement => {
   return e;
 };
 
-/** VISIBLE PASSES: up to 3 passes per satellite in the next 48 h, soonest first (D-05). */
+/** VISIBLE PASSES: up to 3 passes per satellite in the next 10 days, soonest first (D-05). */
 export class PassSheet {
   private backdrop = el("div", "sheet-backdrop");
   private sheet = el("div", "sheet");

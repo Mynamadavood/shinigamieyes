@@ -78,7 +78,7 @@ describe("satellite status row", () => {
     layer("satellites", [item({ id: "sky:passes", layer: "satellites", detail: { info_only: true, state } })], st);
   it.each([
     ["loading", "sky · loading"],
-    ["none", "sky · no visible pass in the next 48 h"],
+    ["none", "sky · no visible pass in the next 10 days"],
     ["unavailable", "sky · satellite data unavailable"],
   ])("%s", (state, line) => {
     const [r] = skyRows(prof(status(state)), NOW);

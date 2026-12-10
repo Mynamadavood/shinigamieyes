@@ -64,7 +64,7 @@ describe("PassSheet", () => {
   it("shows the empty message and the footer", () => {
     const { sheet, btn } = setup();
     sheet.open({ ...profile(), layers: {} }, btn);
-    expect(document.querySelector(".pass-list .sheet-message")?.textContent).toBe("No visible pass in the next 48 h.");
+    expect(document.querySelector(".pass-list .sheet-message")?.textContent).toBe("No visible pass in the next 10 days.");
     expect(document.querySelector(".dis-foot")?.textContent).toContain("Visible means a dark sky, the satellite sunlit and at least 10° up.");
     expect(document.querySelector(".dis-foot")?.textContent).toContain("Satellite elements: CelesTrak");
     sheet.close();

@@ -24,7 +24,7 @@ CELESTRAK = "https://celestrak.org/NORAD/elements/gp.php?CATNR={n}&FORMAT=json"
 ELEMENTS_TTL_S = 21600
 BLOCK_S = 7200
 BODY_CAP = 200_000
-HOURS = 48
+HOURS = 240  # 10 days: the ISS can go a week or more without a visible pass
 KEEP = 4  # passes stored per satellite; the item shows up to 3
 
 log = logging.getLogger("shinigami.satellites")
