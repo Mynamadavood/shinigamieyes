@@ -149,3 +149,15 @@ Device check (David, iPhone, 2026-12-02): most items passed on the first look. T
 - Chips: none seen (none above normal at the time); explained, not a defect.
 
 Go / No-go: GO (David, 2026-12-02)
+
+## Gate 6: Phase 5 hazards, sky and bay (plan 05-13)
+
+Automated pre-check (2026-12-10, after deploy of d91810b; `sgp4==2.27` installed):
+
+- Local verify (in CT 110): `{"mode":"local","pass":41,"fail":0,"skip":3}`. SKIPs: `grid_fresh` and `hazards_fresh` (first poll not done yet, just restarted), `ships_state` (no AIS key, D-09).
+- Remote verify (dev PC over tailnet): `{"mode":"remote","pass":39,"fail":0,"skip":1}`; the only SKIP is `ships_state`. CI on the pushed commit: success.
+- Health: hazards `ok` (45 s old), planes `ok` from adsb.lol with 446 of 450 daily calls left, satellites `ok` (elements about 11 h old, not re-downloaded on restart), ships `no_key`.
+
+Device check: pending (David, iPhone). A real Watch and Act / Emergency Warning banner can only be checked when one is active.
+
+Go / No-go: PENDING
